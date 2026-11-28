@@ -8,13 +8,12 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
-use windows::Win32::UI::Shell::{
-    SHQueryUserNotificationState, QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN,
-};
+use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect,
-    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, ShowWindow,
-    GWL_STYLE, SW_HIDE, SW_SHOWNOACTIVATE, WS_CAPTION,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, IsZoomed, SetWindowPos,
+    ShowWindow, GWL_STYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    SW_HIDE, WS_CAPTION, WS_THICKFRAME,
 };
 
 const IGNORED_FS_CLASSES: &[&str] = &[
@@ -26,12 +25,48 @@ const IGNORED_FS_CLASSES: &[&str] = &[
     "ObsidianMonWindowClass",
 ];
 
-const IGNORED_FS_PROCS: &[&str] = &["yasb", "thide", "ObsidianTab", "ObsidianMon", "explorer"];
+// Desktop, chat, browser-shell, and utility apps that should never suppress the YASB taskbar
+// even when maximized or frameless full-monitor (e.g. Electron/Tauri/WebView2 apps with THide).
+const IGNORED_FS_PROCS: &[&str] = &[
+    "yasb",
+    "thide",
+    "ObsidianTab",
+    "ObsidianMon",
+    "explorer",
+    "discord",
+    "swapper",
+    "spotify",
+    "steam",
+    "steamwebhelper",
+    "code",
+    "cursor",
+    "windowsterminal",
+    "wt",
+    "t3 code",
+    "t3-code",
+    "obsidian",
+    "notion",
+    "slack",
+    "telegram",
+    "teams",
+    "ms-teams",
+    "signal",
+    "onecommander",
+    "notepad",
+    "taskmgr",
+    "applicationframehost",
+    "shellexperiencehost",
+    "searchhost",
+    "startmenuexperiencehost",
+    "lockapp",
+    "snippingtool",
+];
 
 pub struct FullscreenGuard {
     pub enabled: bool,
     /// Per monitor: list of (yasb_hwnd, is_autohide_zone) currently suppressed by this guard
     suppressed: HashMap<isize, Vec<(HWND, bool)>>,
+    last_fg: HWND,
 }
 
 impl FullscreenGuard {
@@ -39,6 +74,7 @@ impl FullscreenGuard {
         Self {
             enabled: true,
             suppressed: HashMap::new(),
+            last_fg: HWND::default(),
         }
     }
 
@@ -54,7 +90,11 @@ impl FullscreenGuard {
             return;
         }
 
-        let fs_monitor = detect_fullscreen_monitor();
+        let fg = unsafe { GetForegroundWindow() };
+        let fg_changed = fg != self.last_fg;
+        self.last_fg = fg;
+
+        let fs_monitor = detect_fullscreen_monitor(fg);
 
         // Restore any monitors that are no longer fullscreen
         let active_key = fs_monitor.map(|m| m.0 as isize);
@@ -86,6 +126,15 @@ impl FullscreenGuard {
                     }
                 }
             }
+        } else if fg_changed && !fg.0.is_null() {
+            // When switching to a normal/maximized desktop app (like Discord or Swapper),
+            // re-assert HWND_TOPMOST on YASB's 1px AutoHideZone so DWM never buries the
+            // hover trigger strip underneath a full-monitor frameless window.
+            let mon = unsafe { MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST) };
+            let key = mon.0 as isize;
+            if !self.suppressed.contains_key(&key) {
+                raise_yasb_zones_on_monitor(mon);
+            }
         }
     }
 
@@ -105,11 +154,20 @@ impl Drop for FullscreenGuard {
 
 fn restore_yasb_windows(wins: &[(HWND, bool)]) {
     unsafe {
-        // Restore YASB's 1px AutoHideZone trigger windows first so hover-to-reveal works immediately
+        // Restore YASB's 1px AutoHideZone trigger windows first and re-assert HWND_TOPMOST
+        // so hover-to-reveal works immediately above maximized desktop windows.
         let mut restored_any_zone = false;
         for &(hwnd, is_zone) in wins {
             if is_zone && IsWindow(hwnd).as_bool() {
-                let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                let _ = SetWindowPos(
+                    hwnd,
+                    HWND_TOPMOST,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                );
                 restored_any_zone = true;
             }
         }
@@ -117,16 +175,42 @@ fn restore_yasb_windows(wins: &[(HWND, bool)]) {
         if !restored_any_zone {
             for &(hwnd, _) in wins {
                 if IsWindow(hwnd).as_bool() {
-                    let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+                    let _ = SetWindowPos(
+                        hwnd,
+                        HWND_TOPMOST,
+                        0,
+                        0,
+                        0,
+                        0,
+                        SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                    );
                 }
             }
         }
     }
 }
 
-fn detect_fullscreen_monitor() -> Option<HMONITOR> {
+fn raise_yasb_zones_on_monitor(mon: HMONITOR) {
+    let yasb_wins = find_visible_yasb_windows_on_monitor(mon);
     unsafe {
-        let fg = GetForegroundWindow();
+        for (hwnd, is_zone) in yasb_wins {
+            if is_zone && IsWindow(hwnd).as_bool() {
+                let _ = SetWindowPos(
+                    hwnd,
+                    HWND_TOPMOST,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+            }
+        }
+    }
+}
+
+fn detect_fullscreen_monitor(fg: HWND) -> Option<HMONITOR> {
+    unsafe {
         if fg.0.is_null() || !IsWindowVisible(fg).as_bool() || IsIconic(fg).as_bool() {
             return None;
         }
@@ -170,19 +254,22 @@ fn detect_fullscreen_monitor() -> Option<HMONITOR> {
             return None;
         }
 
-        // Check Windows native fullscreen notification state (D3D fullscreen / busy fullscreen app)
-        let quns_fs = SHQueryUserNotificationState()
-            .map(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_BUSY)
+        // Only trust true Direct3D exclusive fullscreen from SHQueryUserNotificationState.
+        // Do NOT treat QUNS_BUSY as fullscreen: with THide hiding the Windows taskbar,
+        // rcWork == rcMonitor so Windows reports QUNS_BUSY for normal maximized desktop apps.
+        let quns_d3d_fs = SHQueryUserNotificationState()
+            .map(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
             .unwrap_or(false);
 
-        // Also detect borderless fullscreen games / F11 fullscreen videos without falsely catching
-        // normal maximized desktop apps (which have IsZoomed == true and WS_CAPTION).
+        // Detect borderless fullscreen games (and browser F11/HTML5 fullscreen video) without
+        // falsely catching normal maximized or resizable frameless desktop apps.
         let style = GetWindowLongPtrW(fg, GWL_STYLE) as u32;
         let has_caption = (style & WS_CAPTION.0) == WS_CAPTION.0;
+        let has_thickframe = (style & WS_THICKFRAME.0) != 0;
         let is_zoomed = IsZoomed(fg).as_bool();
-        let borderless_fs = !is_zoomed && !has_caption;
+        let borderless_fs = !is_zoomed && !has_caption && !has_thickframe;
 
-        if quns_fs || borderless_fs {
+        if quns_d3d_fs || borderless_fs {
             Some(mon)
         } else {
             None
