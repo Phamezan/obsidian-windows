@@ -1,0 +1,619 @@
+:root {
+  --font-primary: "JetBrainsMono NFP", "Segoe UI";
+  --font-ui: "Segoe UI Variable", "Segoe UI", "JetBrainsMono NFP";
+  --font-icons: "Segoe Fluent Icons";
+
+  /* True Neutral Obsidian OLED Palette (Blue strictly for highlights only) */
+  --bg-bar: rgba(6, 6, 7, 0.94);
+  --bg-surface: #111113;
+  --bg-popup: rgba(8, 8, 9, 0.96);
+  --bg-hover: rgba(255, 255, 255, 0.08);
+  --bg-active: rgba(255, 255, 255, 0.10);
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --divider: rgba(255, 255, 255, 0.09);
+
+  --text-primary: #f4f4f6;
+  --text-secondary: #8a8a93;
+  --text-muted: #52525b;
+
+  /* Highlight accent ONLY */
+  --accent: #7aa2f7;
+  --accent-soft: rgba(122, 162, 247, 0.15);
+  --green: #a6e3a1;
+  --yellow: #e0af68;
+  --red: #f7768e;
+  --red-dark: rgba(247, 118, 142, 0.16);
+
+  --radius-md: 8px;
+  --radius-sm: 6px;
+}
+
+* {
+  font-family: var(--font-primary);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+}
+
+/* Flush Edge-to-Edge Obsidian Bar (zero side/bottom margin) */
+.yasb-bar {
+  background-color: var(--bg-bar);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: none;
+  border-left: none;
+  border-right: none;
+  border-radius: 0px;
+  padding: 0 8px;
+  margin: 0;
+}
+
+/* Clean Flat Widgets (no boxes inside boxes) */
+.widget {
+  background-color: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  margin: 5px 2px;
+}
+.widget:hover {
+  background-color: var(--bg-hover);
+}
+.widget .label {
+  padding: 0 2px;
+  color: var(--text-primary);
+}
+.widget .icon {
+  font-size: 15px;
+  color: var(--text-secondary);
+  margin-right: 5px;
+}
+
+/* Tooltip */
+.tooltip {
+  background-color: #0b0b0c;
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ==================== LEFT: WHITE WINDOWS BUTTON ==================== */
+.home-widget {
+  min-width: 42px;
+  padding: 0;
+  margin: 5px 4px 5px 2px;
+  border-radius: var(--radius-sm);
+}
+.home-widget:hover {
+  background-color: var(--bg-hover);
+}
+.home-widget .icon {
+  font-size: 18px;
+  color: #ffffff;
+  margin: 0;
+  padding: 0;
+}
+.home-widget:hover .icon {
+  color: #ffffff;
+}
+.home-menu {
+  background-color: var(--bg-popup);
+  border-radius: var(--radius-md);
+  padding: 6px;
+}
+.home-menu .menu-item {
+  padding: 10px 48px 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+}
+.home-menu .menu-item:hover {
+  background-color: var(--bg-hover);
+  color: #ffffff;
+}
+.home-menu .separator {
+  max-height: 1px;
+  background-color: var(--divider);
+  margin: 4px 8px;
+}
+
+/* ==================== LEFT: UNIFIED TASKBAR (ZERO-GLITTER BOTTOM LINE) ==================== */
+.taskbar-widget {
+  background-color: transparent;
+  border: none;
+  border-left: 1px solid var(--divider);
+  border-radius: 0px;
+  padding: 0 4px 0 8px;
+  margin: 0;
+}
+.taskbar-widget:hover {
+  background-color: transparent;
+}
+.taskbar-widget .app-container {
+  background-color: transparent;
+  border: none;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  border-bottom-left-radius: 0px;
+  border-bottom-right-radius: 0px;
+  border-bottom: 2px solid transparent;
+  padding: 0 10px;
+  margin: 4px 2px 0px 2px;
+}
+.taskbar-widget .app-container:hover {
+  background-color: var(--bg-hover);
+}
+.taskbar-widget .app-container.running {
+  border-bottom: 2px solid rgba(255, 255, 255, 0.32);
+}
+.taskbar-widget .app-container.minimized {
+  border-bottom: 2px solid rgba(255, 255, 255, 0.16);
+}
+.taskbar-widget .app-container.foreground {
+  background-color: var(--bg-active);
+  border-bottom: 2px solid var(--accent);
+}
+.taskbar-widget .app-container.flashing {
+  background-color: var(--red-dark);
+  border-bottom: 2px solid var(--red);
+}
+.taskbar-widget .app-container .app-title {
+  padding-left: 6px;
+  font-size: 12px;
+}
+.taskbar-preview {
+  border-radius: var(--radius-md);
+  background-color: #0b0b0c;
+  border: 1px solid var(--border-strong);
+}
+.taskbar-preview .header {
+  padding-top: 8px;
+  padding-bottom: 14px;
+}
+.taskbar-preview .header .title {
+  color: var(--text-primary);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+/* ==================== CENTER: OBSIDIAN HERO CLOCK + DATE ==================== */
+.clock-widget {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-right: none;
+  border-top-left-radius: var(--radius-md);
+  border-bottom-left-radius: var(--radius-md);
+  border-top-right-radius: 0px;
+  border-bottom-right-radius: 0px;
+  padding: 0 12px 0 18px;
+  margin: 5px 0;
+}
+.clock-widget:hover {
+  background-color: #18181b;
+}
+.clock-widget .label {
+  font-family: var(--font-primary);
+  font-size: 23px;
+  font-weight: 800;
+  color: #ffffff;
+  padding: 0;
+}
+
+.clock-widget.date-widget {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--divider);
+  border-top-left-radius: 0px;
+  border-bottom-left-radius: 0px;
+  border-top-right-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
+  padding: 0 16px 0 12px;
+  margin: 5px 0;
+}
+.clock-widget.date-widget:hover {
+  background-color: #18181b;
+}
+.clock-widget.date-widget .label {
+  font-family: var(--font-primary);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0;
+}
+
+/* Calendar Popup */
+.calendar {
+  background-color: var(--bg-popup);
+  border-radius: var(--radius-md);
+}
+.calendar .calendar-table,
+.calendar .calendar-table::item {
+  background-color: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+}
+.calendar .calendar-table::item:selected {
+  color: #060607;
+  background-color: var(--accent);
+  border-radius: var(--radius-sm);
+  font-weight: 800;
+}
+.calendar .day-label,
+.calendar .month-label,
+.calendar .date-label,
+.calendar .week-label,
+.calendar .holiday-label {
+  font-family: var(--font-primary);
+  font-size: 15px;
+  min-width: 240px;
+  max-width: 260px;
+}
+.calendar .week-label,
+.calendar .holiday-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.calendar .holiday-label {
+  color: var(--red);
+}
+.calendar .month-label {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.calendar .date-label {
+  font-size: 82px;
+  font-weight: 900;
+  color: #ffffff;
+  margin-top: -10px;
+}
+
+/* ==================== RIGHT: MEDIA PLAYER ==================== */
+.media-widget {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0 10px;
+  margin: 5px 6px 5px 2px;
+}
+.media-widget:hover {
+  background-color: #18181b;
+}
+.media-widget .label {
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 8px 0 6px;
+}
+.media-widget .btn {
+  color: var(--text-secondary);
+  font-family: var(--font-icons);
+  font-size: 14px;
+  font-weight: 400;
+  padding: 0 4px;
+}
+.media-widget .btn:hover {
+  color: #ffffff;
+}
+.media-widget .btn.play {
+  font-size: 16px;
+  color: var(--accent);
+}
+.media-widget .btn.disabled,
+.media-widget .btn.disabled:hover {
+  color: var(--text-muted);
+}
+.media-widget .progress-bar {
+  background-color: rgba(255, 255, 255, 0.10);
+  border-radius: 2px;
+  max-height: 2px;
+}
+.media-widget .progress-bar::chunk {
+  background-color: var(--accent);
+  border-radius: 2px;
+}
+
+/* Media Popup Menu */
+.media-menu {
+  min-width: 500px;
+  max-width: 500px;
+  background-color: var(--bg-popup);
+}
+.media-menu .title,
+.media-menu .artist,
+.media-menu .source {
+  font-family: var(--font-ui);
+  margin-left: 18px;
+}
+.media-menu .title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.media-menu .artist {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+.media-menu .source {
+  font-size: 11px;
+  color: var(--accent);
+  background-color: var(--accent-soft);
+  border-radius: 6px;
+  padding: 3px 8px;
+  margin-top: 10px;
+}
+.media-menu .btn {
+  font-family: var(--font-icons);
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--text-primary);
+  margin: 10px 3px 0 3px;
+  min-width: 38px;
+  max-width: 38px;
+  min-height: 38px;
+  max-height: 38px;
+  border-radius: 19px;
+}
+.media-menu .btn.prev {
+  margin-left: 10px;
+}
+.media-menu .btn:hover {
+  background-color: var(--bg-hover);
+}
+.media-menu .btn.play {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  font-size: 19px;
+}
+.media-menu .btn.play:hover {
+  background-color: var(--bg-active);
+}
+.media-menu .btn.disabled,
+.media-menu .btn.disabled:hover {
+  color: var(--text-muted);
+  background-color: transparent;
+}
+.media-menu .playback-time {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 18px;
+  min-width: 96px;
+}
+.media-menu .progress-slider {
+  height: 10px;
+  margin: 10px 4px 14px 4px;
+}
+.media-menu .progress-slider::groove {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.media-menu .progress-slider::sub-page {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.media-menu .app-volume-container {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  padding: 8px 6px;
+  border-radius: 14px;
+  margin-left: 10px;
+}
+.media-menu .app-volume-container .volume-slider::groove {
+  background: rgba(255, 255, 255, 0.12);
+  width: 4px;
+  border-radius: 2px;
+}
+.media-menu .app-volume-container .volume-slider::add-page {
+  background: var(--accent);
+  border-radius: 2px;
+}
+.media-menu .app-volume-container .mute-button,
+.media-menu .app-volume-container .unmute-button {
+  font-size: 16px;
+  font-family: var(--font-icons);
+  color: var(--text-primary);
+  margin-top: 4px;
+}
+
+/* ==================== RIGHT: WALLPAPERS / SYSTEM / TRAY / POWER ==================== */
+.wallpapers-widget {
+  padding: 0 11px;
+}
+.wallpapers-widget .icon {
+  font-size: 17px;
+  color: var(--text-primary);
+  margin: 0;
+}
+.wallpapers-widget:hover .icon {
+  color: var(--accent);
+}
+
+/* Wallpaper Strip Gallery */
+.wallpapers-gallery-window {
+  background-color: rgba(6, 6, 7, 0.92);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+.wallpapers-gallery-buttons {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 6px 14px;
+  margin: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.wallpapers-gallery-buttons:hover {
+  background-color: var(--accent);
+  color: #060607;
+}
+.wallpapers-gallery-image {
+  border: 2px solid transparent;
+  border-radius: 8px;
+}
+.wallpapers-gallery-image:hover {
+  border: 2px solid var(--accent);
+}
+.wallpapers-gallery-image.focused {
+  border: 2px solid var(--accent);
+}
+
+/* CPU / Memory / Volume (neutral icons, colored only on warning/high thresholds) */
+.cpu-widget .icon,
+.memory-widget .icon {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.cpu-widget .label.status-high,
+.memory-widget .label.status-high {
+  color: var(--red);
+}
+.cpu-widget .label.status-medium,
+.memory-widget .label.status-medium {
+  color: var(--yellow);
+}
+
+.volume-widget .icon {
+  color: var(--text-primary);
+  font-size: 15px;
+}
+.audio-menu {
+  background-color: var(--bg-popup);
+  border-radius: var(--radius-md);
+}
+.audio-container .device {
+  padding: 10px 14px;
+  font-size: 13px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+.audio-container .device.selected {
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent);
+}
+.audio-container .device:hover {
+  background-color: var(--bg-hover);
+}
+.volume-slider {
+  padding: 8px;
+}
+
+/* Systray */
+.systray {
+  background-color: transparent;
+  border: none;
+  border-left: 1px solid var(--divider);
+  border-right: 1px solid var(--divider);
+  border-radius: 0px;
+  padding: 0 6px;
+  margin: 8px 4px;
+}
+.systray:hover {
+  background-color: transparent;
+}
+.systray .pinned-container,
+.systray .unpinned-container {
+  padding: 0 3px;
+}
+.systray .unpinned-container {
+  border-right: 1px solid var(--divider);
+  margin-right: 4px;
+}
+.systray .button {
+  padding: 5px;
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+.systray .button:hover {
+  background-color: var(--bg-hover);
+}
+.systray .unpinned-visibility-btn {
+  color: var(--text-secondary);
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  outline: none;
+}
+.systray .unpinned-visibility-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-hover);
+}
+
+/* Notifications */
+.notification-widget .icon {
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+.notification-widget:hover .icon {
+  color: var(--text-primary);
+}
+
+/* Power Menu */
+.power-menu-widget {
+  padding: 0 12px;
+}
+.power-menu-widget .label {
+  font-size: 16px;
+  color: var(--text-secondary);
+  padding: 0;
+}
+.power-menu-widget:hover {
+  background-color: var(--red-dark);
+}
+.power-menu-widget:hover .label {
+  color: var(--red);
+}
+.power-menu-popup {
+  background-color: rgba(5, 5, 6, 0.88);
+  border-radius: var(--radius-md);
+}
+.uptime {
+  font-size: 18px;
+  margin-bottom: 40px;
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+.power-menu-popup .button {
+  padding: 0;
+  width: 220px;
+  height: 115px;
+  border-radius: var(--radius-md);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  margin: 8px;
+}
+.power-menu-popup .button.hover {
+  background-color: #1c1c20;
+  border-color: var(--border-strong);
+}
+.power-menu-popup .button .label {
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.power-menu-popup .button .icon {
+  font-size: 42px;
+  padding-top: 8px;
+}
+.power-menu-popup .button.cancel .icon,
+.power-menu-popup .button.cancel .label {
+  color: var(--green);
+}
+.power-menu-popup .button.shutdown .icon,
+.power-menu-popup .button.shutdown .label {
+  color: var(--red);
+}

@@ -1,0 +1,312 @@
+watch_stylesheet: true
+watch_config: true
+debug: false
+
+bars:
+  status-bar:
+    enabled: true
+    screens: ["*"]
+    class_name: "yasb-bar"
+    alignment:
+      position: "bottom"
+      align: "center"
+    blur_effect:
+      enabled: true
+      dark_mode: true
+      round_corners: false
+      border_color: None
+    window_flags:
+      always_on_top: true
+      windows_app_bar: false
+      hide_on_fullscreen: true
+      auto_hide: true
+    animation:
+      enabled: true
+      duration: 220
+      type: "slide"
+    dimensions:
+      width: "100%"
+      height: 50
+    padding:
+      top: 0
+      left: 0
+      bottom: 0
+      right: 0
+    widgets:
+      left: ["home", "taskbar"]
+      center: ["clock", "date"]
+      right: ["media", "wallpapers", "cpu", "memory", "volume", "systray", "notifications", "power_menu"]
+
+widgets:
+  home:
+    type: "yasb.home.HomeWidget"
+    options:
+      label: "<span>\ue62a</span>"
+      menu_labels:
+        about: "\ue66A  About This PC"
+        system: "\uF423  System Settings"
+        task_manager: "\uf437  Task Manager"
+        hibernate: "\uf28e  Hibernate"
+        sleep: "\u23fe   Sleep"
+        restart: "\uead2   Restart"
+        shutdown: "\uf011   Shutdown"
+        lock: "\uea75   Lock"
+        logout: "\udb80\udf43   Logout"
+      menu_list:
+        - { title: "\uE617  Home", path: "~" }
+        - { title: "\udb80\udd20  Downloads", path: "~\\Downloads" }
+        - { title: "\udb80\ude1a  Documents", path: "~\\Documents" }
+        - { title: "\uf03e  Pictures", path: "~\\Pictures" }
+        - { title: "\udb83\ude09  Wallpapers", path: "~\\Pictures\\Wallpapers" }
+      system_menu: true
+      power_menu: true
+      blur: true
+      round_corners: true
+      round_corners_type: "normal"
+      border_color: "#222226"
+      alignment: "left"
+      direction: "up"
+
+  taskbar:
+    type: "yasb.taskbar.TaskbarWidget"
+    options:
+      icon_size: 24
+      tooltip: true
+      show_only_visible: false
+      strict_filtering: false
+      monitor_exclusive: false
+      grouping:
+        enabled: true
+        show_count: true
+      animation:
+        enabled: true
+      preview:
+        enabled: true
+        width: 420
+        delay: 350
+        padding: 12
+      ignore_apps:
+        processes: []
+        titles: []
+        classes: []
+
+  clock:
+    type: "yasb.clock.ClockWidget"
+    options:
+      label: "{%H:%M}"
+      label_alt: "{%H:%M:%S}"
+      locale: "en_US"
+      timezones: ["Europe/Copenhagen"]
+      tooltip: false
+      callbacks:
+        on_left: "toggle_calendar"
+        on_middle: "do_nothing"
+        on_right: "toggle_label"
+      calendar:
+        blur: true
+        round_corners: true
+        round_corners_type: "normal"
+        border_color: "#222226"
+        alignment: "center"
+        direction: "up"
+        show_holidays: true
+        show_week_numbers: true
+        country_code: "DK"
+        holiday_color: "#f7768e"
+
+  date:
+    type: "yasb.clock.ClockWidget"
+    options:
+      label: "{%a %d %b}"
+      label_alt: "{%A, %d %B %Y}"
+      class_name: "date-widget"
+      locale: "en_US"
+      timezones: ["Europe/Copenhagen"]
+      tooltip: false
+      callbacks:
+        on_left: "toggle_calendar"
+        on_middle: "do_nothing"
+        on_right: "toggle_label"
+      calendar:
+        blur: true
+        round_corners: true
+        round_corners_type: "normal"
+        border_color: "#222226"
+        alignment: "center"
+        direction: "up"
+        show_holidays: true
+        show_week_numbers: true
+        country_code: "DK"
+        holiday_color: "#f7768e"
+
+  media:
+    type: "yasb.media.MediaWidget"
+    options:
+      label: "{title} - {artist}"
+      label_alt: "{title}"
+      hide_empty: true
+      callbacks:
+        on_left: "toggle_media_menu"
+        on_middle: "do_nothing"
+        on_right: "toggle_label"
+      max_field_size:
+        label: 26
+        label_alt: 26
+      show_thumbnail: true
+      controls_only: false
+      controls_left: true
+      controls_hide: false
+      thumbnail_alpha: 90
+      thumbnail_padding: 6
+      thumbnail_corner_radius: 6
+      progress_bar:
+        enabled: true
+        alignment: "bottom"
+      icons:
+        prev_track: "\ue892"
+        next_track: "\ue893"
+        play: "\ue768"
+        pause: "\ue769"
+      media_menu:
+        blur: true
+        round_corners: true
+        round_corners_type: "normal"
+        border_color: "#222226"
+        alignment: "center"
+        direction: "up"
+        offset_top: 8
+        offset_left: 0
+        thumbnail_corner_radius: 10
+        thumbnail_size: 120
+        max_title_size: 90
+        max_artist_size: 40
+        show_source: true
+        show_volume_slider: true
+      media_menu_icons:
+        play: "\ue768"
+        pause: "\ue769"
+        prev_track: "\ue892"
+        next_track: "\ue893"
+      scrolling_label:
+        enabled: true
+        update_interval_ms: 25
+        style: "bounce-ease"
+        separator: "   •   "
+        label_padding: 8
+
+  wallpapers:
+    type: "yasb.wallpapers.WallpapersWidget"
+    options:
+      label: "<span>\udb83\ude09</span>"
+      image_path: "{{USERPROFILE_ESC}}\\Pictures\\Wallpapers"
+      change_automatically: false
+      update_interval: 86400
+      tooltip: true
+      engine:
+        enabled: true
+        animation: "diamond"
+      gallery:
+        type: "strip"
+        image_width: 260
+        orientation: "landscape"
+        image_corner_radius: 8
+        accent_color: "#7aa2f7"
+      callbacks:
+        on_left: "toggle_gallery"
+        on_middle: "change_wallpaper"
+        on_right: "exec explorer {{USERPROFILE_ESC}}\\Pictures\\Wallpapers"
+
+  cpu:
+    type: "yasb.cpu.CpuWidget"
+    options:
+      label: "<span>\uf4bc</span> {info[percent][total]}%"
+      label_alt: "<span>\uf4bc</span> {info[freq][current]} MHz"
+      update_interval: 2000
+      cpu_thresholds:
+        low: 25
+        medium: 60
+        high: 90
+      callbacks:
+        on_left: "exec {{USERPROFILE_ESC}}\\.config\\obsidian-mon\\bin\\ObsidianMon.exe --sort cpu"
+        on_middle: "toggle_label"
+        on_right: "exec cmd /c Taskmgr"
+
+  memory:
+    type: "yasb.memory.MemoryWidget"
+    options:
+      label: "<span>\uefc5</span> {virtual_mem_used}"
+      label_alt: "<span>\uefc5</span> {virtual_mem_percent}%"
+      update_interval: 5000
+      memory_thresholds:
+        low: 25
+        medium: 60
+        high: 90
+      callbacks:
+        on_left: "exec {{USERPROFILE_ESC}}\\.config\\obsidian-mon\\bin\\ObsidianMon.exe --sort ram"
+        on_middle: "toggle_label"
+        on_right: "exec cmd /c Taskmgr"
+
+  volume:
+    type: "yasb.volume.VolumeWidget"
+    options:
+      label: "<span>{icon}</span> {level}"
+      tooltip: false
+      icons:
+        - "\ueee8"
+        - "\uf026"
+        - "\uf027"
+        - "\uf027"
+        - "\uf028"
+      callbacks:
+        on_left: "toggle_volume_menu"
+        on_middle: "toggle_mute"
+        on_right: "exec cmd.exe /c start ms-settings:sound"
+      audio_menu:
+        blur: true
+        round_corners: true
+        round_corners_type: "normal"
+        border_color: "#222226"
+        alignment: "right"
+        direction: "up"
+
+  systray:
+    type: "yasb.systray.SystrayWidget"
+    options:
+      class_name: "systray"
+      label_collapsed: "\uf053"
+      label_expanded: "\uf054"
+      label_position: "left"
+      icon_size: 18
+      pin_click_modifier: "alt"
+      show_unpinned: false
+      show_unpinned_button: true
+      show_battery: false
+      show_volume: false
+      show_network: true
+
+  notifications:
+    type: "yasb.notifications.NotificationsWidget"
+    options:
+      label: "<span>\udb80\udd78</span> {count}"
+      tooltip: false
+      callbacks:
+        on_left: "toggle_notification"
+        on_right: "do_nothing"
+        on_middle: "do_nothing"
+
+  power_menu:
+    type: "yasb.power_menu.PowerMenuWidget"
+    options:
+      label: "\uf011"
+      uptime: true
+      blur: false
+      blur_background: true
+      animation_duration: 250
+      button_row: 3
+      buttons:
+        lock: ["\uea75", "Lock"]
+        signout: ["\udb80\udf43", "Sign out"]
+        shutdown: ["\uf011", "Shut Down"]
+        restart: ["\uead2", "Restart"]
+        hibernate: ["\uf28e", "Hibernate"]
+        cancel: ["\udb81\udf3a", "Cancel"]

@@ -1,0 +1,10 @@
+# Rust build artifacts
+**/target/
+Cargo.lock
+
+# Compiled binaries & logs
+*.exe
+*.dll
+*.pdb
+*.log
+settings.json
