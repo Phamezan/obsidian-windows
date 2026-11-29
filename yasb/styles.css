@@ -183,47 +183,18 @@
 }
 
 /* ==================== CENTER: OBSIDIAN HERO CLOCK + DATE ==================== */
-.clock-widget {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-right: none;
-  border-top-left-radius: var(--radius-md);
-  border-bottom-left-radius: var(--radius-md);
-  border-top-right-radius: 0px;
-  border-bottom-right-radius: 0px;
-  padding: 0 12px 0 18px;
-  margin: 5px 0;
-}
+.clock-widget,
 .clock-widget:hover {
-  background-color: #18181b;
+  background-color: transparent;
+  border: none;
+  padding: 0 24px;
+  margin: 0;
 }
 .clock-widget .label {
   font-family: var(--font-primary);
-  font-size: 23px;
+  font-size: 36px;
   font-weight: 800;
   color: #ffffff;
-  padding: 0;
-}
-
-.clock-widget.date-widget {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-left: 1px solid var(--divider);
-  border-top-left-radius: 0px;
-  border-bottom-left-radius: 0px;
-  border-top-right-radius: var(--radius-md);
-  border-bottom-right-radius: var(--radius-md);
-  padding: 0 16px 0 12px;
-  margin: 5px 0;
-}
-.clock-widget.date-widget:hover {
-  background-color: #18181b;
-}
-.clock-widget.date-widget .label {
-  font-family: var(--font-primary);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
   padding: 0;
 }
 
@@ -278,154 +249,203 @@
 }
 
 /* ==================== RIGHT: MEDIA PLAYER ==================== */
-.media-widget {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  padding: 0 10px;
-  margin: 5px 6px 5px 2px;
+.media-lite-widget {
+  padding: 0;
+  margin: 0 2px 0 6px;
 }
-.media-widget:hover {
-  background-color: #18181b;
+.media-lite-widget .text {
+  padding: 0 4px 0 10px;
 }
-.media-widget .label {
-  color: var(--text-primary);
+.media-lite-widget .title {
   font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
-  padding: 0 8px 0 6px;
+  color: var(--text-primary);
+}
+.media-lite-widget .artist {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.media-widget {
+  padding: 0;
+  margin: 0 10px 0 4px;
 }
 .media-widget .btn {
-  color: var(--text-secondary);
   font-family: var(--font-icons);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
-  padding: 0 4px;
+  color: var(--text-secondary);
+  margin: 0 1px;
+  min-width: 30px;
+  max-width: 30px;
+  min-height: 30px;
+  max-height: 30px;
+  border-radius: 15px;
 }
 .media-widget .btn:hover {
   color: #ffffff;
+  background-color: var(--bg-hover);
 }
 .media-widget .btn.play {
-  font-size: 16px;
+  font-size: 15px;
   color: var(--accent);
+  background-color: var(--accent-soft);
 }
 .media-widget .btn.disabled,
 .media-widget .btn.disabled:hover {
   color: var(--text-muted);
-}
-.media-widget .progress-bar {
-  background-color: rgba(255, 255, 255, 0.10);
-  border-radius: 2px;
-  max-height: 2px;
-}
-.media-widget .progress-bar::chunk {
-  background-color: var(--accent);
-  border-radius: 2px;
-}
-
-/* Media Popup Menu */
-.media-menu {
-  min-width: 500px;
-  max-width: 500px;
-  background-color: var(--bg-popup);
-}
-.media-menu .title,
-.media-menu .artist,
-.media-menu .source {
-  font-family: var(--font-ui);
-  margin-left: 18px;
-}
-.media-menu .title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #ffffff;
-}
-.media-menu .artist {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin-top: 4px;
-}
-.media-menu .source {
-  font-size: 11px;
-  color: var(--accent);
-  background-color: var(--accent-soft);
-  border-radius: 6px;
-  padding: 3px 8px;
-  margin-top: 10px;
-}
-.media-menu .btn {
-  font-family: var(--font-icons);
-  font-size: 16px;
-  font-weight: 400;
-  color: var(--text-primary);
-  margin: 10px 3px 0 3px;
-  min-width: 38px;
-  max-width: 38px;
-  min-height: 38px;
-  max-height: 38px;
-  border-radius: 19px;
-}
-.media-menu .btn.prev {
-  margin-left: 10px;
-}
-.media-menu .btn:hover {
-  background-color: var(--bg-hover);
-}
-.media-menu .btn.play {
-  background-color: var(--accent-soft);
-  color: var(--accent);
-  font-size: 19px;
-}
-.media-menu .btn.play:hover {
-  background-color: var(--bg-active);
-}
-.media-menu .btn.disabled,
-.media-menu .btn.disabled:hover {
-  color: var(--text-muted);
   background-color: transparent;
 }
-.media-menu .playback-time {
+
+/* Media Popup */
+.media-lite-menu {
+  min-width: 360px;
+  max-width: 360px;
+  background-color: rgba(6, 6, 7, 0.92);
+}
+.media-lite-menu .header {
+  padding: 18px 24px 14px 24px;
+}
+.media-lite-menu .source {
+  background-color: transparent;
+  padding: 0;
+  min-height: 24px;
+  max-height: 24px;
+  qproperty-alignment: 'AlignCenter';
+}
+.media-lite-menu .controls {
+  padding: 20px 24px 24px 24px;
+}
+.media-lite-menu .title {
+  font-family: var(--font-ui);
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffffff;
+  qproperty-alignment: 'AlignLeft | AlignVCenter';
+  qproperty-indent: 0;
+}
+.media-lite-menu .artist {
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.64);
+  margin-top: 2px;
+  margin-bottom: 18px;
+  qproperty-alignment: 'AlignLeft | AlignVCenter';
+  qproperty-indent: 0;
+}
+.media-lite-menu .progress-slider {
+  height: 14px;
+  margin: 0;
+}
+.media-lite-menu .progress-slider::groove {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.media-lite-menu .progress-slider::sub-page {
+  border-radius: 2px;
+  background: #ffffff;
+}
+.media-lite-menu .progress-slider::handle {
+  width: 12px;
+  height: 12px;
+  margin: -4px 0;
+  border-radius: 6px;
+  background: #ffffff;
+}
+.media-lite-menu .progress-slider::groove:disabled {
+  background: rgba(255, 255, 255, 0.10);
+}
+.media-lite-menu .progress-slider::sub-page:disabled,
+.media-lite-menu .progress-slider::handle:disabled {
+  background: transparent;
+}
+.media-lite-menu .playback-time {
+  font-family: var(--font-ui);
   font-size: 12px;
-  color: var(--text-secondary);
-  margin-top: 18px;
-  min-width: 96px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.50);
+  margin-top: 2px;
 }
-.media-menu .progress-slider {
-  height: 10px;
-  margin: 10px 4px 14px 4px;
+.media-lite-menu .btn {
+  font-family: var(--font-icons);
+  font-size: 18px;
+  font-weight: 400;
+  color: #ffffff;
+  margin: 14px 5px 0 5px;
+  min-width: 46px;
+  max-width: 46px;
+  min-height: 46px;
+  max-height: 46px;
+  border-radius: 23px;
 }
-.media-menu .progress-slider::groove {
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.14);
+.media-lite-menu .btn:hover {
+  background-color: rgba(255, 255, 255, 0.12);
 }
-.media-menu .progress-slider::sub-page {
-  height: 4px;
-  border-radius: 2px;
-  background: var(--accent);
+.media-lite-menu .btn.play {
+  font-size: 22px;
+  color: #060607;
+  background-color: #ffffff;
+  margin: 8px 8px 0 8px;
+  min-width: 58px;
+  max-width: 58px;
+  min-height: 58px;
+  max-height: 58px;
+  border-radius: 29px;
 }
-.media-menu .app-volume-container {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  padding: 8px 6px;
-  border-radius: 14px;
-  margin-left: 10px;
+.media-lite-menu .btn.play:hover {
+  background-color: #dfe7fb;
 }
-.media-menu .app-volume-container .volume-slider::groove {
+.media-lite-menu .btn.shuffle,
+.media-lite-menu .btn.repeat {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.70);
+}
+.media-lite-menu .btn.shuffle.active,
+.media-lite-menu .btn.repeat.active {
+  color: var(--accent);
+  background-color: var(--accent-soft);
+}
+.media-lite-menu .btn.disabled,
+.media-lite-menu .btn.disabled:hover {
+  color: rgba(255, 255, 255, 0.22);
+  background-color: transparent;
+}
+.media-lite-menu .volume-button {
+  font-family: var(--font-icons);
+  font-size: 16px;
+  min-width: 24px;
+  min-height: 24px;
+  color: rgba(255, 255, 255, 0.80);
+}
+.media-lite-menu .volume-button.muted,
+.media-lite-menu .volume-button.unavailable {
+  color: rgba(255, 255, 255, 0.30);
+}
+.media-lite-menu .volume-slider-popup {
+  background-color: #111113;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 14px 10px;
+}
+.media-lite-menu .volume-slider {
+  min-height: 130px;
+  max-height: 130px;
+}
+.media-lite-menu .volume-slider::groove {
   background: rgba(255, 255, 255, 0.12);
   width: 4px;
   border-radius: 2px;
 }
-.media-menu .app-volume-container .volume-slider::add-page {
-  background: var(--accent);
+.media-lite-menu .volume-slider::sub-page {
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 2px;
 }
-.media-menu .app-volume-container .mute-button,
-.media-menu .app-volume-container .unmute-button {
-  font-size: 16px;
-  font-family: var(--font-icons);
-  color: var(--text-primary);
-  margin-top: 4px;
+.media-lite-menu .volume-slider::add-page {
+  background: #ffffff;
+  border-radius: 2px;
 }
 
 /* ==================== RIGHT: WALLPAPERS / SYSTEM / TRAY / POWER ==================== */
@@ -512,6 +532,37 @@
   padding: 8px;
 }
 
+.audio-menu .toggle-apps {
+  background-color: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  min-width: 24px;
+  min-height: 24px;
+}
+.audio-menu .toggle-apps:hover,
+.audio-menu .toggle-apps.expanded {
+  background-color: var(--bg-hover);
+}
+.audio-menu .apps-container {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 8px;
+  margin-top: 12px;
+}
+.audio-menu .apps-container .app-volume .app-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.audio-menu .apps-container .app-volume .app-icon-container {
+  min-width: 32px;
+  min-height: 32px;
+  max-width: 32px;
+  max-height: 32px;
+  margin-right: 8px;
+}
+
 /* Systray */
 .systray {
   background-color: transparent;
@@ -553,12 +604,15 @@
   background-color: var(--bg-hover);
 }
 
-/* Notifications */
-.notification-widget .icon {
+/* Show Desktop */
+.show-desktop {
+  padding: 0 10px;
+}
+.show-desktop .icon {
   color: var(--text-secondary);
   font-size: 15px;
 }
-.notification-widget:hover .icon {
+.show-desktop:hover .icon {
   color: var(--text-primary);
 }
 

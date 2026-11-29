@@ -34,8 +34,8 @@ bars:
       right: 0
     widgets:
       left: ["home", "taskbar"]
-      center: ["clock", "date"]
-      right: ["media", "wallpapers", "cpu", "memory", "volume", "systray", "notifications", "power_menu"]
+      center: ["clock"]
+      right: ["now_playing", "media", "wallpapers", "cpu", "memory", "volume", "systray", "show_desktop", "power_menu"]
 
 widgets:
   home:
@@ -85,6 +85,7 @@ widgets:
         width: 420
         delay: 350
         padding: 12
+        peek: true
       ignore_apps:
         processes: []
         titles: []
@@ -93,10 +94,9 @@ widgets:
   clock:
     type: "yasb.clock.ClockWidget"
     options:
-      label: "{%H:%M}"
-      label_alt: "{%H:%M:%S}"
+      label: '{<font style="font-size:13px;font-weight:600;color:#8a8a93;letter-spacing:1px;vertical-align:middle">%A&nbsp;&nbsp;&nbsp;&nbsp;</font><font style="letter-spacing:6px">%H<font style="color:#7aa2f7">:</font>%M</font><font style="font-size:13px;font-weight:600;color:#8a8a93;letter-spacing:1px;vertical-align:middle">&nbsp;&nbsp;&nbsp;&nbsp;%d %b</font>}'
+      label_alt: '{<font style="font-size:13px;font-weight:600;color:#8a8a93;letter-spacing:1px;vertical-align:middle">%A&nbsp;&nbsp;&nbsp;&nbsp;</font><font style="letter-spacing:6px">%H<font style="color:#7aa2f7">:</font>%M<font style="color:#7aa2f7">:</font>%S</font><font style="font-size:13px;font-weight:600;color:#8a8a93;letter-spacing:1px;vertical-align:middle">&nbsp;&nbsp;&nbsp;&nbsp;%d %B %Y</font>}'
       locale: "en_US"
-      timezones: ["Europe/Copenhagen"]
       tooltip: false
       callbacks:
         on_left: "toggle_calendar"
@@ -111,62 +111,20 @@ widgets:
         direction: "up"
         show_holidays: true
         show_week_numbers: true
-        country_code: "DK"
+        country_code: "{{COUNTRY}}"
         holiday_color: "#f7768e"
 
-  date:
-    type: "yasb.clock.ClockWidget"
+  now_playing:
+    type: "yasb.media_lite.MediaWidget"
     options:
-      label: "{%a %d %b}"
-      label_alt: "{%A, %d %B %Y}"
-      class_name: "date-widget"
-      locale: "en_US"
-      timezones: ["Europe/Copenhagen"]
-      tooltip: false
-      callbacks:
-        on_left: "toggle_calendar"
-        on_middle: "do_nothing"
-        on_right: "toggle_label"
-      calendar:
-        blur: true
-        round_corners: true
-        round_corners_type: "normal"
-        border_color: "#222226"
-        alignment: "center"
-        direction: "up"
-        show_holidays: true
-        show_week_numbers: true
-        country_code: "DK"
-        holiday_color: "#f7768e"
-
-  media:
-    type: "yasb.media.MediaWidget"
-    options:
-      label: "{title} - {artist}"
-      label_alt: "{title}"
-      hide_empty: true
-      callbacks:
-        on_left: "toggle_media_menu"
-        on_middle: "do_nothing"
-        on_right: "toggle_label"
-      max_field_size:
-        label: 26
-        label_alt: 26
       show_thumbnail: true
-      controls_only: false
-      controls_left: true
-      controls_hide: false
-      thumbnail_alpha: 90
-      thumbnail_padding: 6
+      show_title: true
+      show_artist: true
+      scrolling_label: false
+      image_size: 34
       thumbnail_corner_radius: 6
-      progress_bar:
-        enabled: true
-        alignment: "bottom"
-      icons:
-        prev_track: "\ue892"
-        next_track: "\ue893"
-        play: "\ue768"
-        pause: "\ue769"
+      max_label_size: 28
+      tooltip: true
       media_menu:
         blur: true
         round_corners: true
@@ -175,24 +133,36 @@ widgets:
         alignment: "center"
         direction: "up"
         offset_top: 8
-        offset_left: 0
-        thumbnail_corner_radius: 10
-        thumbnail_size: 120
-        max_title_size: 90
-        max_artist_size: 40
-        show_source: true
-        show_volume_slider: true
-      media_menu_icons:
-        play: "\ue768"
-        pause: "\ue769"
+        artwork_background: true
+        artwork_blur_radius: 56
+        artwork_dim: 0.7
+        image_size: 312
+        thumbnail_corner_radius: 16
+        icons:
+          play: "\uf5b0"
+          pause: "\uf8ae"
+          prev_track: "\uf8ac"
+          next_track: "\uf8ad"
+      callbacks:
+        on_left: "toggle_media_menu"
+        on_middle: "toggle_play_pause"
+        on_right: "open_media_source"
+
+  media:
+    type: "yasb.media.MediaWidget"
+    options:
+      hide_empty: true
+      show_thumbnail: false
+      controls_only: true
+      icons:
         prev_track: "\ue892"
         next_track: "\ue893"
-      scrolling_label:
-        enabled: true
-        update_interval_ms: 25
-        style: "bounce-ease"
-        separator: "   •   "
-        label_padding: 8
+        play: "\ue768"
+        pause: "\ue769"
+      callbacks:
+        on_left: "do_nothing"
+        on_middle: "do_nothing"
+        on_right: "do_nothing"
 
   wallpapers:
     type: "yasb.wallpapers.WallpapersWidget"
@@ -214,7 +184,7 @@ widgets:
       callbacks:
         on_left: "toggle_gallery"
         on_middle: "change_wallpaper"
-        on_right: "exec explorer {{USERPROFILE_ESC}}\\Pictures\\Wallpapers"
+        on_right: "exec explorer \"{{USERPROFILE_ESC}}\\Pictures\\Wallpapers\""
 
   cpu:
     type: "yasb.cpu.CpuWidget"
@@ -222,12 +192,13 @@ widgets:
       label: "<span>\uf4bc</span> {info[percent][total]}%"
       label_alt: "<span>\uf4bc</span> {info[freq][current]} MHz"
       update_interval: 2000
+      hide_decimal: true
       cpu_thresholds:
         low: 25
         medium: 60
         high: 90
       callbacks:
-        on_left: "exec {{USERPROFILE_ESC}}\\.config\\obsidian-mon\\bin\\ObsidianMon.exe --sort cpu"
+        on_left: "exec \"{{USERPROFILE_ESC}}\\.config\\obsidian-mon\\bin\\ObsidianMon.exe\" --sort cpu"
         on_middle: "toggle_label"
         on_right: "exec cmd /c Taskmgr"
 
@@ -242,7 +213,7 @@ widgets:
         medium: 60
         high: 90
       callbacks:
-        on_left: "exec {{USERPROFILE_ESC}}\\.config\\obsidian-mon\\bin\\ObsidianMon.exe --sort ram"
+        on_left: "exec \"{{USERPROFILE_ESC}}\\.config\\obsidian-mon\\bin\\ObsidianMon.exe\" --sort ram"
         on_middle: "toggle_label"
         on_right: "exec cmd /c Taskmgr"
 
@@ -268,6 +239,9 @@ widgets:
         border_color: "#222226"
         alignment: "right"
         direction: "up"
+        show_apps: true
+        show_app_labels: true
+        show_apps_expanded: true
 
   systray:
     type: "yasb.systray.SystrayWidget"
@@ -278,21 +252,23 @@ widgets:
       label_position: "left"
       icon_size: 18
       pin_click_modifier: "alt"
-      show_unpinned: false
-      show_unpinned_button: true
+      show_unpinned: true
+      show_unpinned_button: false
       show_battery: false
       show_volume: false
       show_network: true
 
-  notifications:
-    type: "yasb.notifications.NotificationsWidget"
+  show_desktop:
+    type: "yasb.custom.CustomWidget"
     options:
-      label: "<span>\udb80\udd78</span> {count}"
-      tooltip: false
+      class_name: "show-desktop"
+      label: "<span>\uf108</span>"
+      tooltip: true
+      tooltip_label: "Show desktop"
       callbacks:
-        on_left: "toggle_notification"
-        on_right: "do_nothing"
+        on_left: "exec wscript.exe \"{{USERPROFILE_ESC}}\\.config\\yasb\\show-desktop.vbs\""
         on_middle: "do_nothing"
+        on_right: "exec notification_center"
 
   power_menu:
     type: "yasb.power_menu.PowerMenuWidget"
