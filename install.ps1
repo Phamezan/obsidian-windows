@@ -92,7 +92,7 @@ Copy-Item (Join-Path $root 'obsidian-mon\target\release\ObsidianMon.exe') (Join-
 
 # Timestamped so a rerun never overwrites the user's original config
 $bakDir = Join-Path $yasbDir "backup\$(Get-Date -Format 'yyyyMMdd-HHmmss')"
-foreach ($name in 'config.yaml', 'styles.css', 'show-desktop.vbs') {
+foreach ($name in 'config.yaml', 'styles.css', 'show-desktop.vbs', 'move-bar.ps1') {
     $existing = Join-Path $yasbDir $name
     if (-not (Test-Path $existing)) { continue }
     New-Item -ItemType Directory -Force -Path $bakDir | Out-Null
@@ -102,7 +102,9 @@ foreach ($name in 'config.yaml', 'styles.css', 'show-desktop.vbs') {
 $cfg = [IO.File]::ReadAllText((Join-Path $root 'yasb\config.yaml'))
 $country = [Globalization.RegionInfo]::CurrentRegion.TwoLetterISORegionName
 $cfg = $cfg.Replace('{{USERPROFILE_ESC}}', $userHomeEsc).Replace('{{COUNTRY}}', $country)
-Copy-Item (Join-Path $root 'yasb\styles.css'), (Join-Path $root 'yasb\show-desktop.vbs') $yasbDir -Force
+foreach ($name in 'styles.css', 'show-desktop.vbs', 'move-bar.ps1') {
+    Copy-Item (Join-Path $root "yasb\$name") $yasbDir -Force
+}
 [IO.File]::WriteAllText((Join-Path $yasbDir 'config.yaml'), $cfg)
 
 if (-not $SkipStartup) {

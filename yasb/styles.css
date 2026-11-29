@@ -50,6 +50,10 @@
   padding: 0 8px;
   margin: 0;
 }
+.yasb-bar.edge-top {
+  border-top: none;
+  border-bottom: 1px solid var(--border-subtle);
+}
 
 /* Clean Flat Widgets (no boxes inside boxes) */
 .widget {
@@ -105,22 +109,28 @@
 .home-menu {
   background-color: var(--bg-popup);
   border-radius: var(--radius-md);
-  padding: 6px;
+  min-width: 250px;
+  padding: 8px;
 }
 .home-menu .menu-item {
-  padding: 10px 48px 10px 14px;
+  font-family: var(--font-ui);
   font-size: 13px;
-  font-weight: 600;
-  border-radius: var(--radius-sm);
+  font-weight: 500;
+  color: var(--text-primary);
+  padding: 7px 14px 7px 12px;
+  margin: 3px 8px;
+  border-radius: 6px;
 }
 .home-menu .menu-item:hover {
-  background-color: var(--bg-hover);
+  background-color: var(--accent-soft);
   color: #ffffff;
 }
 .home-menu .separator {
+  border: none;
+  min-height: 1px;
   max-height: 1px;
   background-color: var(--divider);
-  margin: 4px 8px;
+  margin: 5px 14px;
 }
 
 /* ==================== LEFT: UNIFIED TASKBAR (ZERO-GLITTER BOTTOM LINE) ==================== */

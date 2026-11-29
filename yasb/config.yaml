@@ -43,21 +43,25 @@ widgets:
     options:
       label: "<span>\ue62a</span>"
       menu_labels:
-        about: "\ue66A  About This PC"
-        system: "\uF423  System Settings"
-        task_manager: "\uf437  Task Manager"
-        hibernate: "\uf28e  Hibernate"
-        sleep: "\u23fe   Sleep"
-        restart: "\uead2   Restart"
-        shutdown: "\uf011   Shutdown"
-        lock: "\uea75   Lock"
-        logout: "\udb80\udf43   Logout"
+        about: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE946</td><td style='vertical-align:middle'>About This PC</td></tr></table>"
+        system: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE713</td><td style='vertical-align:middle'>System Settings</td></tr></table>"
+        task_manager: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE9D9</td><td style='vertical-align:middle'>Task Manager</td></tr></table>"
+        hibernate: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE74E</td><td style='vertical-align:middle'>Hibernate</td></tr></table>"
+        sleep: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE708</td><td style='vertical-align:middle'>Sleep</td></tr></table>"
+        restart: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#e0af68;vertical-align:middle'>\uE72C</td><td style='vertical-align:middle'>Restart</td></tr></table>"
+        shutdown: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#f7768e;vertical-align:middle'>\uE7E8</td><td style='vertical-align:middle'>Shutdown</td></tr></table>"
+        lock: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE72E</td><td style='vertical-align:middle'>Lock</td></tr></table>"
+        logout: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uF3B1</td><td style='vertical-align:middle'>Logout</td></tr></table>"
       menu_list:
-        - { title: "\uE617  Home", path: "~" }
-        - { title: "\udb80\udd20  Downloads", path: "~\\Downloads" }
-        - { title: "\udb80\ude1a  Documents", path: "~\\Documents" }
-        - { title: "\uf03e  Pictures", path: "~\\Pictures" }
-        - { title: "\udb83\ude09  Wallpapers", path: "~\\Pictures\\Wallpapers" }
+        - { title: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE80F</td><td style='vertical-align:middle'>Home</td></tr></table>", path: "~" }
+        - { title: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE896</td><td style='vertical-align:middle'>Downloads</td></tr></table>", path: "~\\Downloads" }
+        - { title: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE8A5</td><td style='vertical-align:middle'>Documents</td></tr></table>", path: "~\\Documents" }
+        - { title: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE8B9</td><td style='vertical-align:middle'>Pictures</td></tr></table>", path: "~\\Pictures" }
+        - { title: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#8a8a93;vertical-align:middle'>\uE771</td><td style='vertical-align:middle'>Wallpapers</td></tr></table>", path: "~\\Pictures\\Wallpapers" }
+        - { separator: true }
+        - title: "<table cellspacing='0' cellpadding='0'><tr><td width='32' style='font-family:Segoe Fluent Icons;font-size:15px;font-weight:400;color:#7aa2f7;vertical-align:middle'>\uE74A</td><td style='vertical-align:middle'>Move Bar to Top</td></tr></table>"
+          command: "powershell.exe"
+          args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{{USERPROFILE_ESC}}\\.config\\yasb\\move-bar.ps1"]
       system_menu: true
       power_menu: true
       blur: true
