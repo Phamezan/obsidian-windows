@@ -1,4 +1,5 @@
 use crate::monitor::{destroy_hicon, extract_small_icon, SortCol, SystemSnapshot};
+use crate::startup_view::{ListArea, StartupView};
 use std::collections::{HashMap, VecDeque};
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::HWND;
@@ -67,10 +68,14 @@ pub struct MonHits {
     pub btn_end_task: HitRect,
     pub btn_open_loc: HitRect,
     pub btn_taskmgr: HitRect,
+    pub btn_startup: HitRect,
+    pub btn_startup_toggle: HitRect,
+    pub startup_pills: Vec<(usize, HitRect)>,
 }
 
 pub struct ViewState<'a> {
     pub snap: &'a SystemSnapshot,
+    pub startup: Option<StartupView<'a>>,
     pub filter: &'a str,
     pub grouped: bool,
     pub pinned: bool,
@@ -83,26 +88,80 @@ pub struct ViewState<'a> {
     pub height: f32,
 }
 
+#[derive(Clone)]
+pub struct Brushes {
+    pub surface: ID2D1SolidColorBrush,
+    pub well: ID2D1SolidColorBrush,
+    pub header: ID2D1SolidColorBrush,
+    pub row_sel: ID2D1SolidColorBrush,
+    pub row_hov: ID2D1SolidColorBrush,
+    pub badge: ID2D1SolidColorBrush,
+    pub divider: ID2D1SolidColorBrush,
+    pub blue: ID2D1SolidColorBrush,
+    pub blue_soft: ID2D1SolidColorBrush,
+    pub blue_fill: ID2D1SolidColorBrush,
+    pub green: ID2D1SolidColorBrush,
+    pub green_fill: ID2D1SolidColorBrush,
+    pub cyan: ID2D1SolidColorBrush,
+    pub cyan_fill: ID2D1SolidColorBrush,
+    pub yellow: ID2D1SolidColorBrush,
+    pub red: ID2D1SolidColorBrush,
+    pub red_soft: ID2D1SolidColorBrush,
+    pub pri: ID2D1SolidColorBrush,
+    pub sec: ID2D1SolidColorBrush,
+    pub mut_: ID2D1SolidColorBrush,
+}
+
+impl Brushes {
+    fn new(rt: &ID2D1HwndRenderTarget) -> windows::core::Result<Self> {
+        let make = |c: D2D1_COLOR_F| unsafe { rt.CreateSolidColorBrush(&c, None) };
+        Ok(Self {
+            surface: make(rgba(13, 13, 17, 1.0))?,
+            well: make(rgba(6, 6, 8, 1.0))?,
+            header: make(rgba(9, 9, 12, 1.0))?,
+            row_sel: make(rgba(20, 20, 26, 1.0))?,
+            row_hov: make(rgba(15, 15, 19, 1.0))?,
+            badge: make(rgba(24, 24, 30, 1.0))?,
+            divider: make(rgba(28, 28, 34, 1.0))?,
+            blue: make(rgba(122, 162, 247, 1.0))?,
+            blue_soft: make(rgba(122, 162, 247, 0.16))?,
+            blue_fill: make(rgba(122, 162, 247, 0.14))?,
+            green: make(rgba(166, 227, 161, 1.0))?,
+            green_fill: make(rgba(166, 227, 161, 0.14))?,
+            cyan: make(rgba(125, 207, 255, 1.0))?,
+            cyan_fill: make(rgba(125, 207, 255, 0.14))?,
+            yellow: make(rgba(224, 175, 104, 1.0))?,
+            red: make(rgba(247, 118, 142, 1.0))?,
+            red_soft: make(rgba(247, 118, 142, 0.16))?,
+            pri: make(rgba(244, 244, 246, 1.0))?,
+            sec: make(rgba(142, 142, 152, 1.0))?,
+            mut_: make(rgba(86, 86, 96, 1.0))?,
+        })
+    }
+}
+
 pub struct MonRenderer {
     d2d: ID2D1Factory,
     _dwrite: IDWriteFactory,
     wic: IWICImagingFactory,
     rt: Option<ID2D1HwndRenderTarget>,
+    target_args: Option<(HWND, u32, u32, f32)>,
+    brushes: Option<Brushes>,
     icon_cache: HashMap<String, Option<ID2D1Bitmap>>,
 
     fmt_title: IDWriteTextFormat,
-    fmt_search: IDWriteTextFormat,
-    fmt_pill: IDWriteTextFormat,
+    pub(crate) fmt_search: IDWriteTextFormat,
+    pub(crate) fmt_pill: IDWriteTextFormat,
     fmt_card_lbl: IDWriteTextFormat,
     fmt_card_val: IDWriteTextFormat,
     fmt_card_sub: IDWriteTextFormat,
-    fmt_col_l: IDWriteTextFormat,
-    fmt_col_r: IDWriteTextFormat,
-    fmt_row_name: IDWriteTextFormat,
+    pub(crate) fmt_col_l: IDWriteTextFormat,
+    pub(crate) fmt_col_r: IDWriteTextFormat,
+    pub(crate) fmt_row_name: IDWriteTextFormat,
     fmt_row_badge: IDWriteTextFormat,
     fmt_row_num: IDWriteTextFormat,
-    fmt_btn: IDWriteTextFormat,
-    fmt_footer: IDWriteTextFormat,
+    pub(crate) fmt_btn: IDWriteTextFormat,
+    pub(crate) fmt_footer: IDWriteTextFormat,
 }
 
 impl MonRenderer {
@@ -135,12 +194,15 @@ impl MonRenderer {
                 _dwrite: dwrite,
                 wic,
                 rt: None,
+                target_args: None,
+                brushes: None,
                 icon_cache: HashMap::new(),
             })
         }
     }
 
     pub fn ensure_target(&mut self, hwnd: HWND, phys_w: u32, phys_h: u32, dpi: f32) -> windows::core::Result<()> {
+        self.target_args = Some((hwnd, phys_w, phys_h, dpi));
         unsafe {
             let size = D2D_SIZE_U {
                 width: phys_w.max(1),
@@ -166,7 +228,7 @@ impl MonRenderer {
         }
     }
 
-    fn get_or_load_icon(&mut self, exe_path: &str) -> Option<ID2D1Bitmap> {
+    pub(crate) fn get_or_load_icon(&mut self, exe_path: &str) -> Option<ID2D1Bitmap> {
         if exe_path.is_empty() {
             return None;
         }
@@ -225,7 +287,7 @@ impl MonRenderer {
 
     pub fn paint(&mut self, view: &ViewState<'_>) -> MonHits {
         let mut hits = MonHits::default();
-        let Some(rt) = self.rt.clone() else {
+        let Some((rt, br)) = self.target() else {
             return hits;
         };
 
@@ -239,7 +301,8 @@ impl MonRenderer {
         let vis_count = (((list_bottom - list_top) / ROW_H).ceil() as usize) + 2;
         let last_vis = (first_vis + vis_count).min(view.snap.rows.len());
         let mut vis_icons: Vec<Option<ID2D1Bitmap>> = Vec::with_capacity(last_vis.saturating_sub(first_vis));
-        for row in &view.snap.rows[first_vis..last_vis] {
+        let icon_rows = if view.startup.is_some() { &[][..] } else { &view.snap.rows[first_vis..last_vis] };
+        for row in icon_rows {
             vis_icons.push(self.get_or_load_icon(&row.exe_path));
         }
 
@@ -247,56 +310,33 @@ impl MonRenderer {
             rt.BeginDraw();
             rt.Clear(Some(&rgba(7, 7, 9, 1.0)));
 
-            let br_surface = brush(&rt, rgba(13, 13, 17, 1.0));
-            let br_well = brush(&rt, rgba(6, 6, 8, 1.0));
-            let br_header = brush(&rt, rgba(9, 9, 12, 1.0));
-            let br_row_sel = brush(&rt, rgba(20, 20, 26, 1.0));
-            let br_row_hov = brush(&rt, rgba(15, 15, 19, 1.0));
-            let br_badge = brush(&rt, rgba(24, 24, 30, 1.0));
-            let br_divider = brush(&rt, rgba(28, 28, 34, 1.0));
-
-            let br_blue = brush(&rt, rgba(122, 162, 247, 1.0));
-            let br_blue_soft = brush(&rt, rgba(122, 162, 247, 0.16));
-            let br_blue_fill = brush(&rt, rgba(122, 162, 247, 0.14));
-            let br_green = brush(&rt, rgba(166, 227, 161, 1.0));
-            let br_green_fill = brush(&rt, rgba(166, 227, 161, 0.14));
-            let br_cyan = brush(&rt, rgba(125, 207, 255, 1.0));
-            let br_cyan_fill = brush(&rt, rgba(125, 207, 255, 0.14));
-            let br_yellow = brush(&rt, rgba(224, 175, 104, 1.0));
-            let br_red = brush(&rt, rgba(247, 118, 142, 1.0));
-            let br_red_soft = brush(&rt, rgba(247, 118, 142, 0.16));
-
-            let br_pri = brush(&rt, rgba(244, 244, 246, 1.0));
-            let br_sec = brush(&rt, rgba(142, 142, 152, 1.0));
-            let br_mut = brush(&rt, rgba(86, 86, 96, 1.0));
-
             // ==================== 1. HEADER BAR ====================
-            rt.FillRectangle(&rect_f(0.0, 0.0, w, HEADER_H), &br_header);
+            rt.FillRectangle(&rect_f(0.0, 0.0, w, HEADER_H), &br.header);
             rt.DrawLine(
                 D2D_POINT_2F { x: 0.0, y: HEADER_H - 0.5 },
                 D2D_POINT_2F { x: w, y: HEADER_H - 0.5 },
-                &br_divider,
+                &br.divider,
                 1.0,
                 None,
             );
             hits.header_drag = HitRect { x: 0.0, y: 0.0, w: 195.0, h: HEADER_H };
 
-            draw_text(&rt, "OBSIDIAN MONITOR", &self.fmt_title, rect_f(18.0, 0.0, 195.0, HEADER_H), &br_pri);
+            draw_text(&rt, "OBSIDIAN MONITOR", &self.fmt_title, rect_f(18.0, 0.0, 195.0, HEADER_H), &br.pri);
 
             // Search box
             let search_x = 198.0;
-            let search_w = (w - 432.0).max(160.0);
+            let search_w = (w - 512.0).max(60.0);
             let search_r = HitRect { x: search_x, y: 11.0, w: search_w, h: 30.0 };
             let search_rr = rounded_hit(search_r, 7.0);
-            rt.FillRoundedRectangle(&search_rr, &br_well);
+            rt.FillRoundedRectangle(&search_rr, &br.well);
             rt.DrawRoundedRectangle(
                 &search_rr,
-                if view.filter.is_empty() { &br_divider } else { &br_blue },
+                if view.filter.is_empty() { &br.divider } else { &br.blue },
                 1.0,
                 None,
             );
             let search_txt = if view.filter.is_empty() {
-                "Type to filter processes..."
+                "Type to filter..."
             } else {
                 view.filter
             };
@@ -305,62 +345,68 @@ impl MonRenderer {
                 search_txt,
                 &self.fmt_search,
                 rect_f(search_x + 10.0, 11.0, search_x + search_w - 26.0, 41.0),
-                if view.filter.is_empty() { &br_mut } else { &br_pri },
+                if view.filter.is_empty() { &br.mut_ } else { &br.pri },
             );
             if !view.filter.is_empty() {
                 let clr = HitRect { x: search_x + search_w - 24.0, y: 14.0, w: 20.0, h: 24.0 };
                 hits.search_clear = clr;
-                draw_text(&rt, "×", &self.fmt_btn, hit_to_rect(clr), &br_sec);
+                draw_text(&rt, "×", &self.fmt_btn, hit_to_rect(clr), &br.sec);
             }
 
             // Right header controls: [GROUP | FLAT]  [PIN]  [×]
             let close_r = HitRect { x: w - 42.0, y: 11.0, w: 28.0, h: 30.0 };
             hits.btn_close = close_r;
-            rt.FillRoundedRectangle(&rounded_hit(close_r, 7.0), &br_surface);
-            draw_text(&rt, "×", &self.fmt_btn, hit_to_rect(close_r), &br_sec);
+            rt.FillRoundedRectangle(&rounded_hit(close_r, 7.0), &br.surface);
+            draw_text(&rt, "×", &self.fmt_btn, hit_to_rect(close_r), &br.sec);
 
             let pin_r = HitRect { x: close_r.x - 58.0, y: 11.0, w: 50.0, h: 30.0 };
             hits.btn_pin = pin_r;
             rt.FillRoundedRectangle(
                 &rounded_hit(pin_r, 7.0),
-                if view.pinned { &br_blue_soft } else { &br_surface },
+                if view.pinned { &br.blue_soft } else { &br.surface },
             );
             rt.DrawRoundedRectangle(
                 &rounded_hit(pin_r, 7.0),
-                if view.pinned { &br_blue } else { &br_divider },
+                if view.pinned { &br.blue } else { &br.divider },
                 1.0,
                 None,
             );
             draw_text(
                 &rt,
-                if view.pinned { "PIN" } else { "PIN" },
+                "PIN",
                 &self.fmt_pill,
                 hit_to_rect(pin_r),
-                if view.pinned { &br_blue } else { &br_mut },
+                if view.pinned { &br.blue } else { &br.mut_ },
             );
 
-            let seg_w = 114.0;
+            let seg_w = 192.0;
             let seg_x = pin_r.x - seg_w - 10.0;
             let seg_rr = D2D1_ROUNDED_RECT {
                 rect: rect_f(seg_x, 11.0, seg_x + seg_w, 41.0),
                 radiusX: 7.0,
                 radiusY: 7.0,
             };
-            rt.FillRoundedRectangle(&seg_rr, &br_well);
-            rt.DrawRoundedRectangle(&seg_rr, &br_divider, 1.0, None);
+            rt.FillRoundedRectangle(&seg_rr, &br.well);
+            rt.DrawRoundedRectangle(&seg_rr, &br.divider, 1.0, None);
 
             let grp_r = HitRect { x: seg_x + 2.0, y: 13.0, w: 58.0, h: 26.0 };
             let flt_r = HitRect { x: seg_x + 60.0, y: 13.0, w: 52.0, h: 26.0 };
             hits.btn_group = grp_r;
             hits.btn_flat = flt_r;
 
-            if view.grouped {
-                rt.FillRoundedRectangle(&rounded_hit(grp_r, 5.0), &br_blue_soft);
-            } else {
-                rt.FillRoundedRectangle(&rounded_hit(flt_r, 5.0), &br_blue_soft);
+            let sta_r = HitRect { x: seg_x + 112.0, y: 13.0, w: 78.0, h: 26.0 };
+            hits.btn_startup = sta_r;
+            let startup = view.startup.is_some();
+            for (rect, label, active) in [
+                (grp_r, "GROUP", !startup && view.grouped),
+                (flt_r, "FLAT", !startup && !view.grouped),
+                (sta_r, "STARTUP", startup),
+            ] {
+                if active {
+                    rt.FillRoundedRectangle(&rounded_hit(rect, 5.0), &br.blue_soft);
+                }
+                draw_text(&rt, label, &self.fmt_pill, hit_to_rect(rect), if active { &br.blue } else { &br.mut_ });
             }
-            draw_text(&rt, "GROUP", &self.fmt_pill, hit_to_rect(grp_r), if view.grouped { &br_blue } else { &br_mut });
-            draw_text(&rt, "FLAT", &self.fmt_pill, hit_to_rect(flt_r), if !view.grouped { &br_blue } else { &br_mut });
 
             // ==================== 2. TELEMETRY SPARKLINE CARDS ====================
             let pad_x = 14.0;
@@ -380,12 +426,12 @@ impl MonRenderer {
                 &format!("{:.0}%", view.snap.cpu_pct),
                 &cpu_sub,
                 &view.snap.cpu_history,
-                &br_surface,
-                &br_divider,
-                &br_blue,
-                &br_blue_fill,
-                &br_pri,
-                &br_mut,
+                &br.surface,
+                &br.divider,
+                &br.blue,
+                &br.blue_fill,
+                &br.pri,
+                &br.mut_,
             );
             self.draw_metric_card(
                 &rt,
@@ -394,12 +440,12 @@ impl MonRenderer {
                 &format!("{:.0}%", view.snap.ram_pct),
                 &ram_sub,
                 &view.snap.ram_history,
-                &br_surface,
-                &br_divider,
-                &br_green,
-                &br_green_fill,
-                &br_pri,
-                &br_mut,
+                &br.surface,
+                &br.divider,
+                &br.green,
+                &br.green_fill,
+                &br.pri,
+                &br.mut_,
             );
             self.draw_metric_card(
                 &rt,
@@ -408,19 +454,26 @@ impl MonRenderer {
                 &format!("{:.0}%", view.snap.gpu_pct),
                 &gpu_sub,
                 &view.snap.gpu_history,
-                &br_surface,
-                &br_divider,
-                &br_cyan,
-                &br_cyan_fill,
-                &br_pri,
-                &br_mut,
+                &br.surface,
+                &br.divider,
+                &br.cyan,
+                &br.cyan_fill,
+                &br.pri,
+                &br.mut_,
             );
+
+            if let Some(startup) = &view.startup {
+                let area = ListArea { width: w, height: h, scroll: view.scroll_offset, hovered: view.hovered_row };
+                self.draw_startup(&rt, &br, startup, &area, &mut hits);
+                self.finish(&rt);
+                return hits;
+            }
 
             // ==================== 3. SORTABLE COLUMN HEADERS ====================
             let col_y = HEADER_H + CARDS_H;
-            rt.FillRectangle(&rect_f(0.0, col_y, w, list_top), &br_header);
-            rt.DrawLine(D2D_POINT_2F { x: 0.0, y: col_y + 0.5 }, D2D_POINT_2F { x: w, y: col_y + 0.5 }, &br_divider, 1.0, None);
-            rt.DrawLine(D2D_POINT_2F { x: 0.0, y: list_top - 0.5 }, D2D_POINT_2F { x: w, y: list_top - 0.5 }, &br_divider, 1.0, None);
+            rt.FillRectangle(&rect_f(0.0, col_y, w, list_top), &br.header);
+            rt.DrawLine(D2D_POINT_2F { x: 0.0, y: col_y + 0.5 }, D2D_POINT_2F { x: w, y: col_y + 0.5 }, &br.divider, 1.0, None);
+            rt.DrawLine(D2D_POINT_2F { x: 0.0, y: list_top - 0.5 }, D2D_POINT_2F { x: w, y: list_top - 0.5 }, &br.divider, 1.0, None);
 
             // Column X boundaries (right-aligned numeric columns)
             let x_vram_r = w - 18.0;
@@ -448,11 +501,11 @@ impl MonRenderer {
                 }
             };
 
-            draw_text(&rt, &format!("PROCESS{}", arrow(SortCol::Name)), &self.fmt_col_l, hit_to_rect(hits.col_name), if view.sort_col == SortCol::Name { &br_blue } else { &br_mut });
-            draw_text(&rt, &format!("CPU{}", arrow(SortCol::Cpu)), &self.fmt_col_r, hit_to_rect(hits.col_cpu), if view.sort_col == SortCol::Cpu { &br_blue } else { &br_mut });
-            draw_text(&rt, &format!("RAM{}", arrow(SortCol::Ram)), &self.fmt_col_r, hit_to_rect(hits.col_ram), if view.sort_col == SortCol::Ram { &br_blue } else { &br_mut });
-            draw_text(&rt, &format!("GPU{}", arrow(SortCol::Gpu)), &self.fmt_col_r, hit_to_rect(hits.col_gpu), if view.sort_col == SortCol::Gpu { &br_blue } else { &br_mut });
-            draw_text(&rt, &format!("VRAM{}", arrow(SortCol::Vram)), &self.fmt_col_r, hit_to_rect(hits.col_vram), if view.sort_col == SortCol::Vram { &br_blue } else { &br_mut });
+            draw_text(&rt, &format!("PROCESS{}", arrow(SortCol::Name)), &self.fmt_col_l, hit_to_rect(hits.col_name), if view.sort_col == SortCol::Name { &br.blue } else { &br.mut_ });
+            draw_text(&rt, &format!("CPU{}", arrow(SortCol::Cpu)), &self.fmt_col_r, hit_to_rect(hits.col_cpu), if view.sort_col == SortCol::Cpu { &br.blue } else { &br.mut_ });
+            draw_text(&rt, &format!("RAM{}", arrow(SortCol::Ram)), &self.fmt_col_r, hit_to_rect(hits.col_ram), if view.sort_col == SortCol::Ram { &br.blue } else { &br.mut_ });
+            draw_text(&rt, &format!("GPU{}", arrow(SortCol::Gpu)), &self.fmt_col_r, hit_to_rect(hits.col_gpu), if view.sort_col == SortCol::Gpu { &br.blue } else { &br.mut_ });
+            draw_text(&rt, &format!("VRAM{}", arrow(SortCol::Vram)), &self.fmt_col_r, hit_to_rect(hits.col_vram), if view.sort_col == SortCol::Vram { &br.blue } else { &br.mut_ });
 
             // ==================== 4. PROCESS LIST ====================
             rt.PushAxisAlignedClip(&rect_f(0.0, list_top, w, list_bottom), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
@@ -468,15 +521,15 @@ impl MonRenderer {
                 let is_hov = view.hovered_row == Some(i);
 
                 if is_sel {
-                    rt.FillRoundedRectangle(&rounded_hit(row_r, 6.0), &br_row_sel);
+                    rt.FillRoundedRectangle(&rounded_hit(row_r, 6.0), &br.row_sel);
                     let bar = D2D1_ROUNDED_RECT {
                         rect: rect_f(row_r.x + 2.0, row_r.y + 6.0, row_r.x + 5.0, row_r.y + row_r.h - 6.0),
                         radiusX: 1.5,
                         radiusY: 1.5,
                     };
-                    rt.FillRoundedRectangle(&bar, &br_blue);
+                    rt.FillRoundedRectangle(&bar, &br.blue);
                 } else if is_hov {
-                    rt.FillRoundedRectangle(&rounded_hit(row_r, 6.0), &br_row_hov);
+                    rt.FillRoundedRectangle(&rounded_hit(row_r, 6.0), &br.row_hov);
                 }
 
                 // Icon
@@ -506,7 +559,7 @@ impl MonRenderer {
                     &row.name,
                     &self.fmt_row_name,
                     rect_f(44.0, y, x_name_r - badge_space, y + ROW_H),
-                    if is_sel { &br_pri } else { &br_sec },
+                    if is_sel { &br.pri } else { &br.sec },
                 );
 
                 if !badge_txt.is_empty() {
@@ -516,54 +569,54 @@ impl MonRenderer {
                         w: badge_space - 8.0,
                         h: 20.0,
                     };
-                    rt.FillRoundedRectangle(&rounded_hit(br_r, 4.0), &br_badge);
-                    draw_text(&rt, &badge_txt, &self.fmt_row_badge, hit_to_rect(br_r), &br_mut);
+                    rt.FillRoundedRectangle(&rounded_hit(br_r, 4.0), &br.badge);
+                    draw_text(&rt, &badge_txt, &self.fmt_row_badge, hit_to_rect(br_r), &br.mut_);
                 }
 
                 // CPU %
                 let cpu_br = if row.cpu_pct >= 50.0 {
-                    &br_red
+                    &br.red
                 } else if row.cpu_pct >= 20.0 {
-                    &br_yellow
+                    &br.yellow
                 } else if row.cpu_pct >= 0.5 {
-                    &br_pri
+                    &br.pri
                 } else {
-                    &br_mut
+                    &br.mut_
                 };
                 draw_text(&rt, &format!("{:.1}%", row.cpu_pct), &self.fmt_row_num, rect_f(x_cpu_l, y, x_cpu_r, y + ROW_H), cpu_br);
 
                 // RAM
                 let ram_mb = row.ram_bytes as f64 / (1024.0 * 1024.0);
                 let ram_br = if ram_mb >= 2048.0 {
-                    &br_red
+                    &br.red
                 } else if ram_mb >= 768.0 {
-                    &br_yellow
+                    &br.yellow
                 } else if ram_mb >= 30.0 {
-                    &br_pri
+                    &br.pri
                 } else {
-                    &br_sec
+                    &br.sec
                 };
                 draw_text(&rt, &format_bytes_short(row.ram_bytes), &self.fmt_row_num, rect_f(x_ram_l, y, x_ram_r, y + ROW_H), ram_br);
 
                 // GPU %
                 let gpu_br = if row.gpu_pct >= 50.0 {
-                    &br_red
+                    &br.red
                 } else if row.gpu_pct >= 15.0 {
-                    &br_cyan
+                    &br.cyan
                 } else if row.gpu_pct >= 0.5 {
-                    &br_pri
+                    &br.pri
                 } else {
-                    &br_mut
+                    &br.mut_
                 };
                 draw_text(&rt, &format!("{:.1}%", row.gpu_pct), &self.fmt_row_num, rect_f(x_gpu_l, y, x_gpu_r, y + ROW_H), gpu_br);
 
                 // VRAM
                 let vram_br = if row.vram_bytes >= 1024 * 1024 * 1024 {
-                    &br_cyan
+                    &br.cyan
                 } else if row.vram_bytes > 0 {
-                    &br_sec
+                    &br.sec
                 } else {
-                    &br_mut
+                    &br.mut_
                 };
                 let vram_str = if row.vram_bytes == 0 {
                     "—".to_string()
@@ -574,26 +627,15 @@ impl MonRenderer {
             }
 
             // Subtle scrollbar thumb
-            let total_list_h = view.snap.rows.len() as f32 * ROW_H;
-            let view_h = (list_bottom - list_top).max(1.0);
-            if total_list_h > view_h {
-                let thumb_h = ((view_h / total_list_h) * view_h).max(28.0);
-                let ratio = view.scroll_offset / (total_list_h - view_h).max(1.0);
-                let thumb_y = list_top + ratio * (view_h - thumb_h);
-                let sb = D2D1_ROUNDED_RECT {
-                    rect: rect_f(w - 5.0, thumb_y + 2.0, w - 2.0, thumb_y + thumb_h - 2.0),
-                    radiusX: 1.5,
-                    radiusY: 1.5,
-                };
-                rt.FillRoundedRectangle(&sb, &br_badge);
-            }
+            let area = ListArea { width: w, height: h, scroll: view.scroll_offset, hovered: None };
+            self.draw_scrollbar(&rt, &br, view.snap.rows.len(), &area, list_top, list_bottom);
 
             rt.PopAxisAlignedClip();
 
             // ==================== 5. BOTTOM ACTION BAR ====================
             let fy = list_bottom;
-            rt.FillRectangle(&rect_f(0.0, fy, w, h), &br_header);
-            rt.DrawLine(D2D_POINT_2F { x: 0.0, y: fy + 0.5 }, D2D_POINT_2F { x: w, y: fy + 0.5 }, &br_divider, 1.0, None);
+            rt.FillRectangle(&rect_f(0.0, fy, w, h), &br.header);
+            rt.DrawLine(D2D_POINT_2F { x: 0.0, y: fy + 0.5 }, D2D_POINT_2F { x: w, y: fy + 0.5 }, &br.divider, 1.0, None);
 
             let has_sel = view.selected_key.is_some();
             let end_r = HitRect { x: 14.0, y: fy + 10.0, w: 98.0, h: 30.0 };
@@ -603,32 +645,63 @@ impl MonRenderer {
             hits.btn_open_loc = loc_r;
             hits.btn_taskmgr = tm_r;
 
-            rt.FillRoundedRectangle(&rounded_hit(end_r, 7.0), if has_sel { &br_red_soft } else { &br_surface });
-            rt.DrawRoundedRectangle(&rounded_hit(end_r, 7.0), if has_sel { &br_red } else { &br_divider }, 1.0, None);
-            draw_text(&rt, "End Task", &self.fmt_btn, hit_to_rect(end_r), if has_sel { &br_red } else { &br_mut });
+            rt.FillRoundedRectangle(&rounded_hit(end_r, 7.0), if has_sel { &br.red_soft } else { &br.surface });
+            rt.DrawRoundedRectangle(&rounded_hit(end_r, 7.0), if has_sel { &br.red } else { &br.divider }, 1.0, None);
+            draw_text(&rt, "End Task", &self.fmt_btn, hit_to_rect(end_r), if has_sel { &br.red } else { &br.mut_ });
 
-            rt.FillRoundedRectangle(&rounded_hit(loc_r, 7.0), &br_surface);
-            rt.DrawRoundedRectangle(&rounded_hit(loc_r, 7.0), &br_divider, 1.0, None);
-            draw_text(&rt, "Open Folder", &self.fmt_btn, hit_to_rect(loc_r), if has_sel { &br_sec } else { &br_mut });
+            rt.FillRoundedRectangle(&rounded_hit(loc_r, 7.0), &br.surface);
+            rt.DrawRoundedRectangle(&rounded_hit(loc_r, 7.0), &br.divider, 1.0, None);
+            draw_text(&rt, "Open Folder", &self.fmt_btn, hit_to_rect(loc_r), if has_sel { &br.sec } else { &br.mut_ });
 
-            rt.FillRoundedRectangle(&rounded_hit(tm_r, 7.0), &br_surface);
-            rt.DrawRoundedRectangle(&rounded_hit(tm_r, 7.0), &br_divider, 1.0, None);
-            draw_text(&rt, "Taskmgr", &self.fmt_btn, hit_to_rect(tm_r), &br_sec);
+            rt.FillRoundedRectangle(&rounded_hit(tm_r, 7.0), &br.surface);
+            rt.DrawRoundedRectangle(&rounded_hit(tm_r, 7.0), &br.divider, 1.0, None);
+            draw_text(&rt, "Taskmgr", &self.fmt_btn, hit_to_rect(tm_r), &br.sec);
 
             let footer_info = format!(
                 "{} shown · {} procs · Del end · Esc close",
                 view.snap.rows.len(),
                 view.snap.total_processes
             );
-            draw_text(&rt, &footer_info, &self.fmt_footer, rect_f(tm_r.x + tm_r.w + 10.0, fy, w - 16.0, h), &br_mut);
+            draw_text(&rt, &footer_info, &self.fmt_footer, rect_f(tm_r.x + tm_r.w + 10.0, fy, w - 16.0, h), &br.mut_);
 
-            if rt.EndDraw(None, None).is_err() {
-                self.rt = None;
-                self.icon_cache.clear();
-            }
+            self.finish(&rt);
         }
 
         hits
+    }
+
+    /// The render target and its brushes, rebuilt after a device loss.
+    fn target(&mut self) -> Option<(ID2D1HwndRenderTarget, Brushes)> {
+        if self.rt.is_none() {
+            let (hwnd, w, h, dpi) = self.target_args?;
+            self.ensure_target(hwnd, w, h, dpi).ok()?;
+        }
+        let rt = self.rt.clone()?;
+        if self.brushes.is_none() {
+            self.brushes = Brushes::new(&rt).ok();
+        }
+        Some((rt, self.brushes.clone()?))
+    }
+
+    unsafe fn finish(&mut self, rt: &ID2D1HwndRenderTarget) {
+        if rt.EndDraw(None, None).is_err() {
+            self.rt = None;
+            self.brushes = None;
+            self.icon_cache.clear();
+        }
+    }
+
+    pub(crate) unsafe fn draw_scrollbar(&self, rt: &ID2D1HwndRenderTarget, br: &Brushes, rows: usize, area: &ListArea, top: f32, bottom: f32) {
+        let total = rows as f32 * ROW_H;
+        let view_h = (bottom - top).max(1.0);
+        if total <= view_h {
+            return;
+        }
+        let thumb_h = ((view_h / total) * view_h).max(28.0);
+        let ratio = area.scroll / (total - view_h).max(1.0);
+        let y = top + ratio * (view_h - thumb_h);
+        let thumb = HitRect { x: area.width - 5.0, y: y + 2.0, w: 3.0, h: thumb_h - 4.0 };
+        rt.FillRoundedRectangle(&rounded_hit(thumb, 1.5), &br.badge);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -756,11 +829,7 @@ unsafe fn make_fmt(
     Ok(fmt)
 }
 
-unsafe fn brush(rt: &ID2D1HwndRenderTarget, color: D2D1_COLOR_F) -> ID2D1SolidColorBrush {
-    rt.CreateSolidColorBrush(&color, None).unwrap()
-}
-
-unsafe fn draw_text(
+pub(crate) unsafe fn draw_text(
     rt: &ID2D1HwndRenderTarget,
     text: &str,
     fmt: &IDWriteTextFormat,
@@ -780,15 +849,15 @@ fn rgba(r: u8, g: u8, b: u8, a: f32) -> D2D1_COLOR_F {
     }
 }
 
-fn rect_f(left: f32, top: f32, right: f32, bottom: f32) -> D2D_RECT_F {
+pub(crate) fn rect_f(left: f32, top: f32, right: f32, bottom: f32) -> D2D_RECT_F {
     D2D_RECT_F { left, top, right, bottom }
 }
 
-fn hit_to_rect(r: HitRect) -> D2D_RECT_F {
+pub(crate) fn hit_to_rect(r: HitRect) -> D2D_RECT_F {
     rect_f(r.x, r.y, r.x + r.w, r.y + r.h)
 }
 
-fn rounded_hit(r: HitRect, rad: f32) -> D2D1_ROUNDED_RECT {
+pub(crate) fn rounded_hit(r: HitRect, rad: f32) -> D2D1_ROUNDED_RECT {
     D2D1_ROUNDED_RECT {
         rect: hit_to_rect(r),
         radiusX: rad,

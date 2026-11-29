@@ -1,24 +1,19 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 use windows::core::{w, PCWSTR, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, FILETIME};
 use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
-use windows::Win32::System::Diagnostics::ToolHelp::{
-    CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
-};
 use windows::Win32::System::Performance::{
     PdhAddEnglishCounterW, PdhCloseQuery, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
     PdhOpenQueryW, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_MORE_DATA,
-};
-use windows::Win32::System::ProcessStatus::{
-    K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX2,
 };
 use windows::Win32::System::SystemInformation::{
     GetSystemInfo, GlobalMemoryStatusEx, MEMORYSTATUSEX, SYSTEM_INFO,
 };
 use windows::Win32::System::Threading::{
-    GetProcessTimes, GetSystemTimes, OpenProcess, QueryFullProcessImageNameW, TerminateProcess,
+    GetSystemTimes, OpenProcess, QueryFullProcessImageNameW, TerminateProcess,
     PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
 };
 use windows::Win32::UI::Shell::{
@@ -39,8 +34,8 @@ pub enum SortCol {
 
 #[derive(Clone)]
 pub struct ProcessRow {
-    pub name: String,
-    pub exe_path: String,
+    pub name: Arc<str>,
+    pub exe_path: Arc<str>,
     pub pids: Vec<u32>,
     pub cpu_pct: f32,
     pub ram_bytes: u64,
@@ -147,9 +142,15 @@ impl RawSnapshot {
             });
         }
 
-        rows.sort_by(|a, b| {
+        if sort_col == SortCol::Name {
+            rows.sort_by_cached_key(|r| r.name.to_ascii_lowercase());
+            if sort_desc {
+                rows.reverse();
+            }
+        } else {
+            rows.sort_by(|a, b| {
             let ord = match sort_col {
-                SortCol::Name => a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()),
+                SortCol::Name => std::cmp::Ordering::Equal,
                 SortCol::Cpu => a
                     .cpu_pct
                     .total_cmp(&b.cpu_pct)
@@ -168,7 +169,8 @@ impl RawSnapshot {
                     .then_with(|| a.gpu_pct.total_cmp(&b.gpu_pct)),
             };
             if sort_desc { ord.reverse() } else { ord }
-        });
+            });
+        }
 
         SystemSnapshot {
             cpu_pct: self.cpu_pct,
@@ -192,9 +194,9 @@ pub struct SystemMonitor {
     prev_sys_idle: u64,
     prev_sys_kernel: u64,
     prev_sys_user: u64,
-    prev_proc_times: HashMap<u32, u64>,
+    procs: HashMap<u32, KnownProc>,
+    scan_buf: Vec<u64>,
     prev_sample_instant: Option<Instant>,
-    exe_cache: HashMap<u32, String>,
 
     pdh_initialized: bool,
     pdh_query: isize,
@@ -219,9 +221,9 @@ impl SystemMonitor {
             prev_sys_idle: idle,
             prev_sys_kernel: kernel,
             prev_sys_user: user,
-            prev_proc_times: HashMap::new(),
+            procs: HashMap::new(),
+            scan_buf: Vec::new(),
             prev_sample_instant: Some(Instant::now()),
-            exe_cache: HashMap::new(),
             pdh_initialized: false,
             pdh_query: 0,
             pdh_gpu_util: 0,
@@ -303,62 +305,37 @@ impl SystemMonitor {
         push_history(&mut self.ram_history, ram_pct);
         push_history(&mut self.gpu_history, gpu_pct);
 
-        let raw_procs = enum_raw_processes();
+        let raw_procs = enum_processes(&mut self.scan_buf);
         let total_processes = raw_procs.len();
-        let mut next_proc_times = HashMap::with_capacity(raw_procs.len());
-        let mut next_exe_cache = HashMap::with_capacity(raw_procs.len());
+        let mut next = HashMap::with_capacity(raw_procs.len());
         let mut flat_rows = Vec::with_capacity(raw_procs.len());
 
-        for (pid, raw_name) in raw_procs {
-            if pid == 0 || pid == 4 {
+        for p in raw_procs {
+            if p.pid == 0 || p.pid == 4 {
                 continue;
             }
-
-            let mut cpu = 0.0f32;
-            let mut ram = 0u64;
-            let mut exe = self.exe_cache.remove(&pid).unwrap_or_default();
-
-            unsafe {
-                if let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
-                    if let Some(t) = read_handle_cpu_100ns(h) {
-                        if let Some(&prev_t) = self.prev_proc_times.get(&pid) {
-                            let dt = t.saturating_sub(prev_t) as f64;
-                            cpu = ((dt / (elapsed_100ns * self.num_cores as f64)) * 100.0)
-                                .clamp(0.0, 100.0) as f32;
-                        }
-                        next_proc_times.insert(pid, t);
-                    }
-
-                    ram = read_handle_private_ws(h);
-
-                    if exe.is_empty() {
-                        exe = read_handle_exe_path(h);
-                    }
-                    let _ = CloseHandle(h);
-                }
-            }
-
-            if !exe.is_empty() {
-                next_exe_cache.insert(pid, exe.clone());
-            }
-
-            let display_name = clean_proc_name(&raw_name);
-            let gpu = pid_gpu.get(&pid).copied().unwrap_or(0.0);
-            let vram = pid_vram.get(&pid).copied().unwrap_or(0);
-
-            flat_rows.push(ProcessRow {
-                name: display_name,
-                exe_path: exe,
-                pids: vec![pid],
-                cpu_pct: cpu,
-                ram_bytes: ram,
-                gpu_pct: gpu,
-                vram_bytes: vram,
+            // A different creation time means Windows reused the PID
+            let known = self.procs.remove(&p.pid).filter(|k| k.created == p.created);
+            let cpu = known.as_ref().map_or(0.0, |k| {
+                let dt = p.cpu_100ns.saturating_sub(k.cpu_100ns) as f64;
+                ((dt / (elapsed_100ns * self.num_cores as f64)) * 100.0).clamp(0.0, 100.0) as f32
             });
+            let (name, exe) = match known {
+                Some(k) => (k.name, k.exe),
+                None => (Arc::from(clean_proc_name(&p.name)), Arc::from(read_exe_path(p.pid))),
+            };
+            flat_rows.push(ProcessRow {
+                name: Arc::clone(&name),
+                exe_path: Arc::clone(&exe),
+                pids: vec![p.pid],
+                cpu_pct: cpu,
+                ram_bytes: p.private_ws,
+                gpu_pct: pid_gpu.get(&p.pid).copied().unwrap_or(0.0),
+                vram_bytes: pid_vram.get(&p.pid).copied().unwrap_or(0),
+            });
+            next.insert(p.pid, KnownProc { created: p.created, cpu_100ns: p.cpu_100ns, name, exe });
         }
-
-        self.prev_proc_times = next_proc_times;
-        self.exe_cache = next_exe_cache;
+        self.procs = next;
 
         RawSnapshot {
             cpu_pct,
@@ -510,80 +487,106 @@ fn read_system_times() -> (u64, u64, u64) {
     (ft_to_u64(idle), ft_to_u64(kernel), ft_to_u64(user))
 }
 
-unsafe fn read_handle_cpu_100ns(h: HANDLE) -> Option<u64> {
-    let mut create = FILETIME::default();
-    let mut exit = FILETIME::default();
-    let mut kernel = FILETIME::default();
-    let mut user = FILETIME::default();
-    if GetProcessTimes(h, &mut create, &mut exit, &mut kernel, &mut user).is_ok() {
-        Some(ft_to_u64(kernel).saturating_add(ft_to_u64(user)))
-    } else {
-        None
-    }
+struct KnownProc {
+    created: i64,
+    cpu_100ns: u64,
+    name: Arc<str>,
+    exe: Arc<str>,
 }
 
-unsafe fn read_handle_private_ws(h: HANDLE) -> u64 {
-    let mut pmc2 = PROCESS_MEMORY_COUNTERS_EX2 {
-        cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32,
-        ..Default::default()
-    };
-    if K32GetProcessMemoryInfo(
-        h,
-        &mut pmc2 as *mut PROCESS_MEMORY_COUNTERS_EX2 as *mut PROCESS_MEMORY_COUNTERS,
-        pmc2.cb,
-    )
-    .as_bool()
-    {
-        if pmc2.PrivateWorkingSetSize > 0 {
-            return pmc2.PrivateWorkingSetSize as u64;
-        }
-        if pmc2.PrivateUsage > 0 {
-            return pmc2.PrivateUsage as u64;
-        }
-        return pmc2.WorkingSetSize as u64;
-    }
-    0
+struct RawProc {
+    pid: u32,
+    name: String,
+    created: i64,
+    cpu_100ns: u64,
+    private_ws: u64,
 }
 
-unsafe fn read_handle_exe_path(h: HANDLE) -> String {
-    let mut buf = [0u16; 1024];
-    let mut len = buf.len() as u32;
-    if QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok()
-        && len > 0
-    {
-        String::from_utf16_lossy(&buf[..len as usize])
-    } else {
-        String::new()
-    }
+/// Leading fields of SYSTEM_PROCESS_INFORMATION.
+#[repr(C)]
+struct SystemProcessInfo {
+    next_offset: u32,
+    thread_count: u32,
+    private_ws: i64,
+    hard_faults: u32,
+    threads_high_watermark: u32,
+    cycle_time: u64,
+    create_time: i64,
+    user_time: i64,
+    kernel_time: i64,
+    name_bytes: u16,
+    name_capacity: u16,
+    name: *const u16,
+    base_priority: i32,
+    pid: usize,
 }
 
-fn enum_raw_processes() -> Vec<(u32, String)> {
+const SYSTEM_PROCESS_INFORMATION: u32 = 5;
+const STATUS_INFO_LENGTH_MISMATCH: i32 = 0xC000_0004_u32 as i32;
+
+#[link(name = "ntdll")]
+extern "system" {
+    fn NtQuerySystemInformation(class: u32, buf: *mut std::ffi::c_void, len: u32, needed: *mut u32) -> i32;
+}
+
+/// One call for every process, including protected ones that cannot be opened.
+fn enum_processes(buf: &mut Vec<u64>) -> Vec<RawProc> {
     let mut out = Vec::new();
-    unsafe {
-        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
-            return out;
-        };
-        let mut pe = PROCESSENTRY32W {
-            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        if Process32FirstW(snap, &mut pe).is_ok() {
-            loop {
-                let end = pe
-                    .szExeFile
-                    .iter()
-                    .position(|&c| c == 0)
-                    .unwrap_or(pe.szExeFile.len());
-                let name = String::from_utf16_lossy(&pe.szExeFile[..end]);
-                out.push((pe.th32ProcessID, name));
-                if Process32NextW(snap, &mut pe).is_err() {
-                    break;
-                }
-            }
+    if buf.is_empty() {
+        buf.resize(64 * 1024, 0);
+    }
+    let len = loop {
+        let mut needed = 0u32;
+        let bytes = buf.len() * 8;
+        let status = unsafe { NtQuerySystemInformation(SYSTEM_PROCESS_INFORMATION, buf.as_mut_ptr() as *mut _, bytes as u32, &mut needed) };
+        if status == STATUS_INFO_LENGTH_MISMATCH {
+            // Headroom for processes started between the two calls
+            buf.resize((needed as usize / 8 + 8 * 1024).max(buf.len() * 2), 0);
+            continue;
         }
-        let _ = CloseHandle(snap);
+        if status < 0 {
+            return out;
+        }
+        break (needed as usize).min(bytes);
+    };
+
+    let base = buf.as_ptr() as *const u8;
+    let mut offset = 0usize;
+    while offset + std::mem::size_of::<SystemProcessInfo>() <= len {
+        unsafe {
+            let info = &*(base.add(offset) as *const SystemProcessInfo);
+            let name = if info.name.is_null() {
+                String::new()
+            } else {
+                String::from_utf16_lossy(std::slice::from_raw_parts(info.name, info.name_bytes as usize / 2))
+            };
+            out.push(RawProc {
+                pid: info.pid as u32,
+                name,
+                created: info.create_time,
+                cpu_100ns: (info.user_time + info.kernel_time) as u64,
+                private_ws: info.private_ws.max(0) as u64,
+            });
+            if info.next_offset == 0 {
+                break;
+            }
+            offset += info.next_offset as usize;
+        }
     }
     out
+}
+
+fn read_exe_path(pid: u32) -> String {
+    unsafe {
+        let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+            return String::new();
+        };
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+        let _ = CloseHandle(h);
+        if ok { String::from_utf16_lossy(&buf[..len as usize]) } else { String::new() }
+    }
 }
 
 fn clean_proc_name(raw: &str) -> String {
