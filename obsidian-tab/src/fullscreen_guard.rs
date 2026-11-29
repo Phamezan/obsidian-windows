@@ -25,6 +25,20 @@ const IGNORED_FS_CLASSES: &[&str] = &[
     "ObsidianMonWindowClass",
 ];
 
+// Well-known game engine window classes that are always fullscreen games when covering a monitor,
+// even if anti-cheat (e.g. Riot Vanguard) blocks OpenProcess or the game uses unusual styles.
+const KNOWN_GAME_CLASSES: &[&str] = &[
+    "RiotWindowClass",
+    "UnrealWindow",
+    "UnityWndClass",
+    "SDL_app",
+    "Valve001",
+    "LWJGL",
+    "GLFW30",
+    "D3DWindowClass",
+    "CryENGINE",
+];
+
 // Desktop, chat, browser-shell, and utility apps that should never suppress the YASB taskbar
 // even when maximized or frameless full-monitor (e.g. Electron/Tauri/WebView2 apps with THide).
 const IGNORED_FS_PROCS: &[&str] = &[
@@ -269,7 +283,11 @@ fn detect_fullscreen_monitor(fg: HWND) -> Option<HMONITOR> {
         let is_zoomed = IsZoomed(fg).as_bool();
         let borderless_fs = !is_zoomed && !has_caption && !has_thickframe;
 
-        if quns_d3d_fs || borderless_fs {
+        let known_game_class = KNOWN_GAME_CLASSES
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case(&cls));
+
+        if known_game_class || quns_d3d_fs || borderless_fs {
             Some(mon)
         } else {
             None
@@ -313,9 +331,10 @@ unsafe extern "system" fn yasb_enum_cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
     if GetWindowRect(hwnd, &mut r).is_ok() {
         let h = r.bottom - r.top;
         let w = r.right - r.left;
-        // YASB's AutoHideZone is 1px tall; the bar itself is ~30-80px tall and wide across the monitor
-        if w >= 200 && h >= 1 && h <= 100 {
-            let is_zone = h <= 4;
+        // YASB's AutoHideZone is 1-4 logical px tall (up to ~12px at high DPI);
+        // the bar itself is ~30-140px tall and spans across the monitor.
+        if w >= 200 && h >= 1 && h <= 140 {
+            let is_zone = h <= 12;
             ctx.found.push((hwnd, is_zone));
         }
     }

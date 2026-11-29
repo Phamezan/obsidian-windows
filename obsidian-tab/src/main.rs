@@ -862,8 +862,8 @@ fn main() {
             });
         });
 
-        // Start 400ms fullscreen guard (hides YASB's 1px AutoHideZone while gaming fullscreen)
-        let _ = SetTimer(hwnd, TIMER_FS_GUARD, 400, None);
+        // Start 150ms fullscreen guard (hides YASB's AutoHideZone while gaming fullscreen)
+        let _ = SetTimer(hwnd, TIMER_FS_GUARD, 150, None);
 
         // Trim initial startup working set right away
         let _ = K32EmptyWorkingSet(GetCurrentProcess());
