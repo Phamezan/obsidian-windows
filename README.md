@@ -10,4 +10,5 @@ Run `.\install.ps1` to set everything up (YASB, THide, Nerd Font, Rust, theme). 
 <!-- Paste screenshots here -->
 <img width="1400" height="760" alt="obsidian-alttab" src="https://github.com/user-attachments/assets/0092fedc-1164-4d31-bd41-2e67ec757085" />
 <img width="1120" height="760" alt="obsidian-taskmgr" src="https://github.com/user-attachments/assets/9f799404-365e-44fd-97c2-075dd6d432ed" />
-<img width="1600" height="360" alt="obsidian-taskbar" src="https://github.com/user-attachments/assets/d4edddb7-4744-4541-a289-f96dbe039e68" />
+<img width="1600" height="360" alt="obsidian-taskbar-v2" src="https://github.com/user-attachments/assets/8972415d-93be-483c-8e58-23d6be2aa6ec" />
+
